@@ -80,11 +80,11 @@ export default function ProductDetail() {
           {/* BREADCRUMB */}
           <p className="text-sm text-gray-500 mb-8">
             <Link to="/" className="hover:underline">
-              Home
+              HOME
             </Link>{" "}
             /{" "}
             <Link to="/products" className="hover:underline">
-              Shop
+              SHOP
             </Link>{" "}
             / {product.name}
           </p>
