@@ -78,7 +78,13 @@ export default function Products() {
         <div className="container mx-auto">
           <div className="flex items-center justify-between gap-5">
             <div className="flex flex-col gap-3">
-              <p className="text-sm">HOME / SHOP</p>
+              {/* BREADCRUMB */}
+              <p className="text-sm text-gray-500 flex items-center gap-1">
+                <Link to="/" className="hover:underline">
+                  HOME
+                </Link>{" "}
+                / <p>SHOP</p>
+              </p>
 
               <h1 className="text-7xl font-primary text-secondary w-150 mt-5">
                 Naturally one of a kind.
@@ -150,7 +156,7 @@ export default function Products() {
 
                         <h2 className="mt-3 font-medium">{product.name}</h2>
                       </Link>
-                      
+
                       <p className="mt-1">
                         $ {product.price.toLocaleString("id-ID")}
                       </p>
