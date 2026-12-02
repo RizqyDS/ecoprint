@@ -16,8 +16,11 @@ const products = [
     productType: "scarves",
     material: "silk",
     price: 25,
-    description: "A whisper of silk, a memory of the forest. Real eucalyptus leaves leave their warm, earthy impressions on pure silk. Light, fluid and entirely your own.",
+    description:
+      "A whisper of silk, a memory of the forest. Real eucalyptus leaves leave their warm, earthy impressions on pure silk. Light, fluid and entirely your own.",
     stock: 10,
+    sold: 64,
+    status: "Active",
   },
   {
     id: 2,
@@ -29,8 +32,11 @@ const products = [
     productType: "bags-accessories",
     material: "linen",
     price: 42,
-    description: "A whisper of silk, a memory of the forest. Real eucalyptus leaves leave their warm, earthy impressions on pure silk. Light, fluid and entirely your own.",
+    description:
+      "A whisper of silk, a memory of the forest. Real eucalyptus leaves leave their warm, earthy impressions on pure silk. Light, fluid and entirely your own.",
     stock: 5,
+    sold: 64,
+    status: "Active",
   },
   {
     id: 3,
@@ -42,8 +48,11 @@ const products = [
     productType: "home-textiles",
     material: "organic-cotton",
     price: 51,
-    description: "A whisper of silk, a memory of the forest. Real eucalyptus leaves leave their warm, earthy impressions on pure silk. Light, fluid and entirely your own.",
+    description:
+      "A whisper of silk, a memory of the forest. Real eucalyptus leaves leave their warm, earthy impressions on pure silk. Light, fluid and entirely your own.",
     stock: 5,
+    sold: 64,
+    status: "Active",
   },
   {
     id: 4,
@@ -55,8 +64,11 @@ const products = [
     productType: "scarves",
     material: "silk",
     price: 25,
-    description: "A whisper of silk, a memory of the forest. Real eucalyptus leaves leave their warm, earthy impressions on pure silk. Light, fluid and entirely your own.",
+    description:
+      "A whisper of silk, a memory of the forest. Real eucalyptus leaves leave their warm, earthy impressions on pure silk. Light, fluid and entirely your own.",
     stock: 5,
+    sold: 64,
+    status: "Active",
   },
   {
     id: 5,
@@ -68,8 +80,11 @@ const products = [
     productType: "bags-accessories",
     material: "handmade-paper",
     price: 42,
-    description: "A whisper of silk, a memory of the forest. Real eucalyptus leaves leave their warm, earthy impressions on pure silk. Light, fluid and entirely your own.",
+    description:
+      "A whisper of silk, a memory of the forest. Real eucalyptus leaves leave their warm, earthy impressions on pure silk. Light, fluid and entirely your own.",
     stock: 5,
+    sold: 64,
+    status: "Active",
   },
   {
     id: 6,
@@ -81,8 +96,11 @@ const products = [
     productType: "home-textiles",
     material: "organic-cotton",
     price: 51,
-    description: "A whisper of silk, a memory of the forest. Real eucalyptus leaves leave their warm, earthy impressions on pure silk. Light, fluid and entirely your own.",
+    description:
+      "A whisper of silk, a memory of the forest. Real eucalyptus leaves leave their warm, earthy impressions on pure silk. Light, fluid and entirely your own.",
     stock: 5,
+    sold: 64,
+    status: "Active",
   },
 ];
 
