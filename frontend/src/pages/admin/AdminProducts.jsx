@@ -1,209 +1,147 @@
 
 import { useMemo, useState } from "react";
-import products from "../../data/products";
+import { Link } from "react-router-dom";
 
-// Mengubah value category menjadi label collection
-const getCollection = (category) => {
-  const collections = {
-    wear: "Wear & carry",
-    home: "Home & living",
-    gift: "Paper & gifts",
-  };
-
-  return collections[category] || category;
-};
-
-// Status stok produk
-const getStockStatus = (stock) => {
-  if (stock <= 8) return "Low stock";
-  return "In stock";
-};
-
-// Badge stok
-function StockBadge({ stock }) {
-  const status = getStockStatus(stock);
-  const isLow = status === "Low stock";
-
-  return (
-    <span
-      className={`inline-block rounded px-2.5 py-1 text-[10px] whitespace-nowrap ${
-        isLow
-          ? "bg-[#f5ead3] text-[#a87931]"
-          : "bg-[#e5ecdf] text-[#496a4e]"
-      }`}
-    >
-      {stock} in stock
-    </span>
-  );
-}
-
-// Badge status
-function ProductStatus({ status }) {
-  const styles = {
-    Active: "bg-[#e5ecdf] text-[#496a4e]",
-    Draft: "bg-[#f5ead3] text-[#a87931]",
-    Archived: "bg-[#e9ebe4] text-[#777b70]",
-  };
-
-  return (
-    <span
-      className={`inline-block rounded px-2.5 py-1 text-[10px] ${styles[status]}`}
-    >
-      {status}
-    </span>
-  );
-}
-
-// Statistik
-function StatCard({ title, value, description }) {
-  return (
-    <div className="bg-[#fffefa] border border-[#deded3] rounded-md p-4">
-      <p className="text-xs text-[#85877b]">{title}</p>
-
-      <h2 className="text-3xl font-medium text-[#294638] mt-2">
-        {value}
-      </h2>
-
-      <p className="text-[10px] text-[#476650] mt-3">
-        {description}
-      </p>
-    </div>
-  );
-}
+import AdminLayout from "../../components/admin/AdminLayout";
+import productsData from "../../data/products";
 
 export default function AdminProducts() {
-  const [activeTab, setActiveTab] = useState("All products");
+  // PRODUCT DATA
+  const [products] = useState(productsData);
+
+  // FILTER STATES
   const [search, setSearch] = useState("");
-  const [collectionFilter, setCollectionFilter] =
-    useState("All collections");
-  const [stockFilter, setStockFilter] = useState("All stock");
+  const [activeTab, setActiveTab] = useState("all");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [stockFilter, setStockFilter] = useState("all");
 
-  // Menyiapkan data produk untuk admin
-  const adminProducts = useMemo(() => {
-    return products.map((product) => ({
-      ...product,
-      sku:
-        product.sku ||
-        `ECO-${String(product.category).toUpperCase()}-${String(
-          product.id
-        ).padStart(3, "0")}`,
-      sold: product.sold || 0,
-      status: product.status || "Active",
-      collection: getCollection(product.category),
-    }));
-  }, []);
+  // CATEGORY LABEL
+  const getCategoryLabel = (category) => {
+    const categories = {
+      wear: "Wear & Carry",
+      home: "Home & Living",
+      gift: "Gift Card",
+    };
 
-  // Menghitung statistik
-  const activeProducts = adminProducts.filter(
-    (product) => product.status === "Active"
-  );
+    return categories[category] || category || "-";
+  };
 
-  const availablePieces = activeProducts.reduce(
+  // STOCK STATUS
+  const getStockStatus = (stock) => {
+    if (stock === 0) {
+      return {
+        label: "Out of stock",
+        className: "bg-red-100 text-red-700",
+      };
+    }
+
+    if (stock <= 8) {
+      return {
+        label: `${stock} in stock`,
+        className: "bg-[#f7ecd5] text-[#a56a1c]",
+      };
+    }
+
+    return {
+      label: `${stock} in stock`,
+      className: "bg-[#e8eddf] text-[#426653]",
+    };
+  };
+
+  // STATISTICS
+  const totalProducts = products.length;
+
+  const activeProducts = products.filter(
+    (product) => (product.status || "active") === "active"
+  ).length;
+
+  const totalStock = products.reduce(
     (total, product) => total + Number(product.stock || 0),
     0
   );
 
-  const lowStockProducts = activeProducts.filter(
-    (product) => product.stock <= 8
-  );
+  const lowStockProducts = products.filter(
+    (product) =>
+      Number(product.stock || 0) > 0 &&
+      Number(product.stock || 0) <= 8
+  ).length;
 
-  const piecesSold = adminProducts.reduce(
+  const totalSold = products.reduce(
     (total, product) => total + Number(product.sold || 0),
     0
   );
 
-  // Menghitung jumlah tab
-  const tabCounts = {
-    "All products": adminProducts.length,
-    Active: adminProducts.filter((p) => p.status === "Active").length,
-    Drafts: adminProducts.filter((p) => p.status === "Draft").length,
-    Archived: adminProducts.filter((p) => p.status === "Archived").length,
-  };
+  const totalCollections = new Set(
+    products.map((product) => product.category)
+  ).size;
 
-  const tabs = [
-    "All products",
-    "Active",
-    "Drafts",
-    "Archived",
-  ];
+  // FILTER PRODUCTS
+  const filteredProducts = useMemo(() => {
+    return products.filter((product) => {
+      const status = product.status || "active";
+      const stock = Number(product.stock || 0);
 
-  // Filter produk
-  const filteredProducts = adminProducts.filter((product) => {
-    const matchesTab =
-      activeTab === "All products" ||
-      (activeTab === "Drafts"
-        ? product.status === "Draft"
-        : activeTab === "Archived"
-        ? product.status === "Archived"
-        : product.status === activeTab);
+      // TAB FILTER
+      const matchTab =
+        activeTab === "all" || status === activeTab;
 
-    const matchesSearch =
-      product.name.toLowerCase().includes(search.toLowerCase()) ||
-      product.sku.toLowerCase().includes(search.toLowerCase());
+      // SEARCH FILTER
+      const matchSearch =
+        product.name?.toLowerCase().includes(search.toLowerCase());
 
-    const matchesCollection =
-      collectionFilter === "All collections" ||
-      product.collection === collectionFilter;
+      // CATEGORY FILTER
+      const matchCategory =
+        selectedCategory === "all" ||
+        product.category === selectedCategory;
 
-    const matchesStock =
-      stockFilter === "All stock" ||
-      (stockFilter === "Low stock" && product.stock <= 8) ||
-      (stockFilter === "In stock" && product.stock > 8) ||
-      (stockFilter === "Out of stock" && product.stock <= 0);
+      // STOCK FILTER
+      const matchStock =
+        stockFilter === "all" ||
+        (stockFilter === "available" && stock > 8) ||
+        (stockFilter === "low" && stock > 0 && stock <= 8) ||
+        (stockFilter === "out" && stock === 0);
 
-    return (
-      matchesTab &&
-      matchesSearch &&
-      matchesCollection &&
-      matchesStock
-    );
-  });
+      return (
+        matchTab &&
+        matchSearch &&
+        matchCategory &&
+        matchStock
+      );
+    });
+  }, [
+    products,
+    activeTab,
+    search,
+    selectedCategory,
+    stockFilter,
+  ]);
 
-  // Data collection
-  const collections = [
-    {
-      name: "Wear & carry",
-      category: "wear",
-      description: "Everyday botanical accessories",
-    },
-    {
-      name: "Home & living",
-      category: "home",
-      description: "Natural pieces for your home",
-    },
-    {
-      name: "Paper & gifts",
-      category: "gift",
-      description: "Thoughtful botanical gifts",
-    },
-  ];
-
-  // Export CSV
+  // EXPORT CSV
   const exportProducts = () => {
     const headers = [
       "Product",
-      "SKU",
-      "Collection",
+      "Category",
       "Price",
-      "Available",
+      "Stock",
       "Sold",
       "Status",
     ];
 
     const rows = filteredProducts.map((product) => [
       product.name,
-      product.sku,
-      product.collection,
+      getCategoryLabel(product.category),
       product.price,
       product.stock,
-      product.sold,
-      product.status,
+      product.sold || 0,
+      product.status || "active",
     ]);
 
     const csv = [headers, ...rows]
       .map((row) =>
         row
-          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
+          .map((value) =>
+            `"${String(value ?? "").replace(/"/g, '""')}"`
+          )
           .join(",")
       )
       .join("\n");
@@ -223,286 +161,229 @@ export default function AdminProducts() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f2f3ec] text-[#294638] flex">
+    <AdminLayout>
+      <div className="space-y-6">
 
-      {/* SIDEBAR */}
-      <aside className="hidden lg:flex w-[225px] bg-[#284d3b] text-[#dce5d9] flex-col shrink-0 min-h-screen px-5 py-7">
-
-        <div className="text-3xl font-primary text-white mb-10">
-          ♧ ecoprint
-        </div>
-
-        <p className="text-[10px] tracking-wider text-[#a9b9a9] mb-7">
-          STUDIO ADMIN
-        </p>
-
-        <nav className="space-y-2 text-sm">
-          {[
-            ["▦", "Overview", "/admin"],
-            ["▣", "Orders & bookings", "/admin/orders"],
-            ["⬡", "Products", "/admin/products"],
-            ["◦", "Customers", "/admin/customers"],
-            ["↗", "Sales & reports", "/admin/reports"],
-            ["♧", "Discounts", "/admin/discounts"],
-          ].map(([icon, label, path]) => (
-            <a
-              key={label}
-              href={path}
-              className={`flex items-center gap-3 px-3 py-3 rounded ${
-                label === "Products"
-                  ? "bg-[#426653] text-white"
-                  : "hover:bg-[#365b47]"
-              }`}
-            >
-              <span>{icon}</span>
-              <span>{label}</span>
-
-              {label === "Products" && (
-                <span className="ml-auto text-xs">
-                  {adminProducts.length}
-                </span>
-              )}
-
-              {label === "Orders & bookings" && (
-                <span className="ml-auto text-xs">12</span>
-              )}
-            </a>
-          ))}
-        </nav>
-
-        <div className="border-t border-[#496957] mt-7 pt-5 space-y-2 text-sm">
-          <a href="#" className="block px-3 py-3">⚙ Settings</a>
-          <a href="#" className="block px-3 py-3">ⓘ Help & support</a>
-          <a href="/" className="block px-3 py-3">↗ Visit storefront</a>
-        </div>
-
-        <div className="bg-[#365b47] p-4 rounded mt-8">
-          <p className="text-2xl mb-2">♧</p>
-
-          <h3 className="font-primary text-xl text-white">
-            Room to grow.
-          </h3>
-
-          <p className="text-xs text-[#bdcdbf] mt-2 leading-5">
-            Your next botanical collection starts with a single leaf.
-          </p>
-
-          <a href="#" className="text-xs text-white block mt-4">
-            Add a new product ↗
-          </a>
-        </div>
-
-        <div className="mt-auto border-t border-[#496957] pt-5 flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-[#e8ecdf] text-[#294638] flex items-center justify-center text-xs">
-            NS
-          </div>
-
+        {/* HEADER */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <p className="text-xs text-white">Nadia Sari</p>
-            <p className="text-[10px] text-[#a9b9a9]">Studio owner</p>
+            <h1 className="text-4xl font-primary text-[#284333]">
+              Products
+            </h1>
+
+            <p className="text-sm text-[#858779] mt-2">
+              Thoughtfully made pieces. Carefully managed, leaf by leaf.
+            </p>
           </div>
+
+          <Link
+            to="/admin/products/new"
+            className="bg-[#284d3b] text-white px-5 py-3 rounded text-sm hover:bg-[#365b47] transition text-center"
+          >
+            Add product +
+          </Link>
         </div>
 
-      </aside>
+        {/* STATISTICS */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
-      {/* MAIN CONTENT */}
-      <div className="flex-1 min-w-0">
+          <div className="bg-[#fffefa] border border-[#deded3] rounded p-5">
+            <p className="text-xs text-[#858779]">
+              Active products
+            </p>
 
-        {/* TOPBAR */}
-        <header className="h-[66px] bg-[#fffefa] border-b border-[#deded3] flex items-center justify-between px-5 lg:px-7">
+            <h2 className="text-3xl text-[#284333] mt-2">
+              {activeProducts}
+            </h2>
 
-          <p className="text-xs text-[#85877b]">
-            Workspace&nbsp; / &nbsp;Products
-          </p>
+            <p className="text-xs text-[#426653] mt-2">
+              Across {totalCollections} collections
+            </p>
+          </div>
 
-          <div className="flex items-center gap-5">
-            <div className="hidden sm:block bg-[#f5f4ee] px-4 py-3 rounded w-52 text-xs text-[#85877b]">
-              ⌕ &nbsp; Search orders, products...
-            </div>
+          <div className="bg-[#fffefa] border border-[#deded3] rounded p-5">
+            <p className="text-xs text-[#858779]">
+              Available pieces
+            </p>
 
-            <span>♧</span>
+            <h2 className="text-3xl text-[#284333] mt-2">
+              {totalStock}
+            </h2>
 
-            <div className="w-8 h-8 rounded-full bg-[#e8ecdf] flex items-center justify-center text-[10px]">
-              NS
+            <p className="text-xs text-[#426653] mt-2">
+              Ready to reserve & order
+            </p>
+          </div>
+
+          <div className="bg-[#fffefa] border border-[#deded3] rounded p-5">
+            <p className="text-xs text-[#858779]">
+              Low-stock products
+            </p>
+
+            <h2 className="text-3xl text-[#284333] mt-2">
+              {lowStockProducts}
+            </h2>
+
+            <p className="text-xs text-[#a56a1c] mt-2">
+              8 pieces or fewer
+            </p>
+          </div>
+
+          <div className="bg-[#fffefa] border border-[#deded3] rounded p-5">
+            <p className="text-xs text-[#858779]">
+              Pieces sold
+            </p>
+
+            <h2 className="text-3xl text-[#284333] mt-2">
+              {totalSold}
+            </h2>
+
+            <p className="text-xs text-[#426653] mt-2">
+              Total recorded sales
+            </p>
+          </div>
+
+        </div>
+
+        {/* LOW STOCK NOTICE */}
+        {lowStockProducts > 0 && (
+          <div className="bg-[#f7ecd5] rounded p-4 flex items-center gap-3 text-sm text-[#66502e]">
+            <span>⬡</span>
+
+            <p>
+              A little room to replenish. {lowStockProducts} products
+              are running low.
+            </p>
+          </div>
+        )}
+
+        {/* PRODUCT TABLE */}
+        <div className="bg-[#fffefa] border border-[#deded3] rounded overflow-hidden">
+
+          {/* TABS */}
+          <div className="px-5 pt-5">
+            <div className="flex items-center gap-6 border-b border-[#deded3] text-sm overflow-x-auto">
+
+              {[
+                {
+                  label: "All products",
+                  value: "all",
+                  count: totalProducts,
+                },
+                {
+                  label: "Active",
+                  value: "active",
+                  count: activeProducts,
+                },
+                {
+                  label: "Drafts",
+                  value: "draft",
+                  count: products.filter(
+                    (product) => product.status === "draft"
+                  ).length,
+                },
+                {
+                  label: "Archived",
+                  value: "archived",
+                  count: products.filter(
+                    (product) => product.status === "archived"
+                  ).length,
+                },
+              ].map((tab) => (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => setActiveTab(tab.value)}
+                  className={`pb-3 whitespace-nowrap transition ${
+                    activeTab === tab.value
+                      ? "border-b-2 border-[#284d3b] text-[#284d3b] font-semibold"
+                      : "text-[#858779] hover:text-[#284d3b]"
+                  }`}
+                >
+                  {tab.label} {tab.count}
+                </button>
+              ))}
+
             </div>
           </div>
 
-        </header>
+          {/* SEARCH AND FILTER */}
+          <div className="p-5 flex flex-col lg:flex-row gap-3 justify-between">
 
-        <main className="p-5 lg:p-7">
-
-          {/* PAGE TITLE */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-
-            <div>
-              <h1 className="text-3xl lg:text-4xl font-primary">
-                Products
-              </h1>
-
-              <p className="text-xs text-[#85877b] mt-2">
-                Thoughtfully made pieces. Carefully managed, leaf by leaf.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              className="bg-[#284d3b] text-white px-4 py-3 rounded text-xs hover:bg-[#1d3d2d] transition"
-            >
-              Add product&nbsp; +
-            </button>
-
-          </div>
-
-          {/* STATISTICS */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
-
-            <StatCard
-              title="Active products"
-              value={activeProducts.length}
-              description="Across 3 collections"
+            <input
+              type="text"
+              placeholder="Search product name..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="bg-[#f6f5ef] px-4 py-3 rounded text-sm w-full lg:max-w-sm outline-none focus:ring-1 focus:ring-[#426653]"
             />
 
-            <StatCard
-              title="Available pieces"
-              value={availablePieces}
-              description="Ready to reserve & order"
-            />
+            <div className="flex flex-wrap gap-2">
 
-            <StatCard
-              title="Low-stock products"
-              value={lowStockProducts.length}
-              description={`${lowStockProducts.reduce(
-                (total, product) => total + product.stock,
-                0
-              )} pieces across ${lowStockProducts.length} products`}
-            />
+              {/* CATEGORY FILTER */}
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="border border-[#deded3] rounded px-3 py-2 text-sm bg-white outline-none"
+              >
+                <option value="all">All collections</option>
+                <option value="wear">Wear & Carry</option>
+                <option value="home">Home & Living</option>
+                <option value="gift">Gift Card</option>
+              </select>
 
-            <StatCard
-              title="Pieces sold"
-              value={piecesSold}
-              description="Based on recorded sales"
-            />
+              {/* STOCK FILTER */}
+              <select
+                value={stockFilter}
+                onChange={(e) => setStockFilter(e.target.value)}
+                className="border border-[#deded3] rounded px-3 py-2 text-sm bg-white outline-none"
+              >
+                <option value="all">All stock</option>
+                <option value="available">Available</option>
+                <option value="low">Low stock</option>
+                <option value="out">Out of stock</option>
+              </select>
 
-          </div>
-
-          {/* LOW STOCK ALERT */}
-          {lowStockProducts.length > 0 && (
-            <div className="bg-[#f5ecd8] text-[#66583c] rounded p-4 flex flex-wrap items-center justify-between gap-3 mb-5">
-
-              <p className="text-xs">
-                ♧ &nbsp; A little room to replenish.{" "}
-                {lowStockProducts.map((product) => product.name).join(" and ")}{" "}
-                {lowStockProducts.length === 1 ? "is" : "are"} running low.
-              </p>
-
+              {/* EXPORT */}
               <button
                 type="button"
-                onClick={() => setStockFilter("Low stock")}
-                className="text-xs text-[#a87931]"
+                onClick={exportProducts}
+                className="border border-[#deded3] rounded px-4 py-2 text-sm hover:bg-[#f6f5ef] transition"
               >
-                Review low stock&nbsp; →
+                Export ↓
               </button>
 
             </div>
-          )}
+          </div>
 
-          {/* PRODUCT TABLE */}
-          <section className="bg-[#fffefa] border border-[#deded3] rounded-md">
+          {/* TABLE */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left whitespace-nowrap">
 
-            {/* TABS */}
-            <div className="px-5 pt-5">
+              <thead className="bg-[#f0f1e9] text-[#858779] text-xs">
+                <tr>
+                  <th className="px-5 py-4">Product</th>
+                  <th className="px-5 py-4">Collection</th>
+                  <th className="px-5 py-4">Price</th>
+                  <th className="px-5 py-4">Available</th>
+                  <th className="px-5 py-4">Sold</th>
+                  <th className="px-5 py-4">Status</th>
+                  <th className="px-5 py-4">Action</th>
+                </tr>
+              </thead>
 
-              <div className="flex gap-6 overflow-x-auto border-b border-[#deded3]">
+              <tbody>
+                {filteredProducts.map((product) => {
+                  const stockStatus = getStockStatus(
+                    Number(product.stock || 0)
+                  );
 
-                {tabs.map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setActiveTab(tab)}
-                    className={`text-xs pb-4 whitespace-nowrap ${
-                      activeTab === tab
-                        ? "text-[#294638] font-semibold border-b-2 border-[#426653]"
-                        : "text-[#85877b]"
-                    }`}
-                  >
-                    {tab} &nbsp; {tabCounts[tab]}
-                  </button>
-                ))}
+                  const status = product.status || "active";
 
-              </div>
-
-            </div>
-
-            {/* FILTERS */}
-            <div className="p-5 flex flex-col xl:flex-row gap-3 justify-between">
-
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="⌕  Search product name or SKU"
-                className="bg-[#f5f4ee] rounded px-4 py-3 text-xs w-full xl:max-w-xs outline-none focus:ring-1 focus:ring-[#426653]"
-              />
-
-              <div className="flex flex-wrap gap-2">
-
-                <select
-                  value={collectionFilter}
-                  onChange={(e) => setCollectionFilter(e.target.value)}
-                  className="border border-[#deded3] rounded px-3 py-2 text-xs bg-white outline-none"
-                >
-                  <option>All collections</option>
-                  <option>Wear & carry</option>
-                  <option>Home & living</option>
-                  <option>Paper & gifts</option>
-                </select>
-
-                <select
-                  value={stockFilter}
-                  onChange={(e) => setStockFilter(e.target.value)}
-                  className="border border-[#deded3] rounded px-3 py-2 text-xs bg-white outline-none"
-                >
-                  <option>All stock</option>
-                  <option>In stock</option>
-                  <option>Low stock</option>
-                  <option>Out of stock</option>
-                </select>
-
-                <button
-                  type="button"
-                  onClick={exportProducts}
-                  className="border border-[#deded3] rounded px-3 py-2 text-xs hover:bg-[#f5f4ee]"
-                >
-                  Export&nbsp; ↓
-                </button>
-
-              </div>
-
-            </div>
-
-            {/* TABLE */}
-            <div className="overflow-x-auto">
-
-              <table className="w-full text-left min-w-[850px]">
-
-                <thead className="bg-[#f0f1e9] text-[10px] text-[#85877b]">
-                  <tr>
-                    <th className="px-5 py-3 font-medium">Product</th>
-                    <th className="px-5 py-3 font-medium">Collection</th>
-                    <th className="px-5 py-3 font-medium">Price</th>
-                    <th className="px-5 py-3 font-medium">Available</th>
-                    <th className="px-5 py-3 font-medium">Sold</th>
-                    <th className="px-5 py-3 font-medium">Status</th>
-                    <th className="px-5 py-3"></th>
-                  </tr>
-                </thead>
-
-                <tbody>
-
-                  {filteredProducts.map((product) => (
+                  return (
                     <tr
                       key={product.id}
-                      className="border-b border-[#deded3] hover:bg-[#fafaf5] transition"
+                      className="border-b border-[#deded3] hover:bg-[#faf9f4] transition"
                     >
 
                       {/* PRODUCT */}
@@ -512,228 +393,202 @@ export default function AdminProducts() {
                           <img
                             src={product.image}
                             alt={product.name}
-                            className="w-12 h-12 object-cover"
+                            className="w-12 h-12 object-cover rounded"
                           />
 
                           <div>
-                            <p className="text-xs font-medium">
+                            <p className="font-medium text-[#284333]">
                               {product.name}
                             </p>
 
-                            <p className="text-[10px] text-[#85877b] mt-1">
-                              {product.sku}
+                            <p className="text-xs text-[#858779] mt-1">
+                              ECO-{String(product.id).padStart(4, "0")}
                             </p>
                           </div>
 
                         </div>
                       </td>
 
-                      {/* COLLECTION */}
-                      <td className="px-5 py-3 text-xs whitespace-nowrap">
-                        {product.collection}
+                      {/* CATEGORY */}
+                      <td className="px-5 py-3 text-[#526354]">
+                        {getCategoryLabel(product.category)}
                       </td>
 
                       {/* PRICE */}
-                      <td className="px-5 py-3 text-xs whitespace-nowrap">
-                        ${Number(product.price).toFixed(2)}
+                      <td className="px-5 py-3 text-[#526354]">
+                        ${Number(product.price || 0).toFixed(2)}
                       </td>
 
                       {/* STOCK */}
                       <td className="px-5 py-3">
-                        <StockBadge stock={product.stock} />
+                        <span
+                          className={`px-2 py-1 rounded text-xs ${stockStatus.className}`}
+                        >
+                          {stockStatus.label}
+                        </span>
                       </td>
 
                       {/* SOLD */}
-                      <td className="px-5 py-3 text-xs">
-                        {product.sold}
+                      <td className="px-5 py-3 text-[#526354]">
+                        {product.sold || 0}
                       </td>
 
                       {/* STATUS */}
                       <td className="px-5 py-3">
-                        <ProductStatus status={product.status} />
+                        <span
+                          className={`px-2 py-1 rounded text-xs ${
+                            status === "active"
+                              ? "bg-[#e8eddf] text-[#426653]"
+                              : status === "draft"
+                              ? "bg-[#f7ecd5] text-[#a56a1c]"
+                              : "bg-gray-100 text-gray-600"
+                          }`}
+                        >
+                          {status.charAt(0).toUpperCase() + status.slice(1)}
+                        </span>
                       </td>
 
                       {/* ACTION */}
-                      <td className="px-5 py-3 text-lg">
+                      <td className="px-5 py-3">
                         <button
                           type="button"
-                          aria-label={`More actions for ${product.name}`}
+                          title="More actions"
+                          className="text-xl px-2 hover:text-[#426653]"
                         >
-                          ···
+                          ⋯
                         </button>
                       </td>
 
                     </tr>
-                  ))}
-
-                  {filteredProducts.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan="7"
-                        className="text-center py-10 text-sm text-[#85877b]"
-                      >
-                        No products found.
-                      </td>
-                    </tr>
-                  )}
-
-                </tbody>
-
-              </table>
-
-            </div>
-
-            {/* TABLE FOOTER */}
-            <div className="px-5 py-4 text-[10px] text-[#85877b]">
-              Showing {filteredProducts.length} of {adminProducts.length} products · Prices in USD
-            </div>
-
-          </section>
-
-          {/* BOTTOM INFORMATION */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 mt-5">
-
-            {/* SMALL BATCH PLANNING */}
-            <section className="bg-[#fffefa] border border-[#deded3] rounded-md p-5">
-
-              <div className="flex justify-between items-center mb-5">
-                <h2 className="font-semibold text-sm">
-                  Small-batch planning
-                </h2>
-
-                <span className="text-[10px] text-[#85877b]">
-                  Inventory notes
-                </span>
-              </div>
-
-              {lowStockProducts.length > 0 ? (
-                <div className="space-y-5">
-
-                  {lowStockProducts.map((product) => (
-                    <div key={product.id}>
-
-                      <div className="flex justify-between items-center gap-3">
-                        <p className="text-xs">
-                          {product.name}
-                        </p>
-
-                        <span className="bg-[#f5ead3] text-[#a87931] rounded px-2 py-1 text-[10px] whitespace-nowrap">
-                          {product.stock} available
-                        </span>
-                      </div>
-
-                      <p className="text-[10px] text-[#85877b] mt-3">
-                        Review stock and prepare the next batch.
-                      </p>
-
-                    </div>
-                  ))}
-
-                </div>
-              ) : (
-                <p className="text-xs text-[#85877b]">
-                  All products have sufficient stock.
-                </p>
-              )}
-
-              <p className="text-[10px] text-[#85877b] mt-6">
-                Low-stock threshold: 8 pieces or fewer · Reserved pieces excluded
-              </p>
-
-            </section>
-
-            {/* COLLECTIONS */}
-            <section className="bg-[#fffefa] border border-[#deded3] rounded-md p-5">
-
-              <div className="flex justify-between items-center mb-5">
-                <h2 className="font-semibold text-sm">
-                  Your collections
-                </h2>
-
-                <span className="text-[10px] text-[#85877b]">
-                  Manage collections ↗
-                </span>
-              </div>
-
-              <div className="space-y-4">
-
-                {collections.map((collection) => {
-                  const collectionProducts = adminProducts.filter(
-                    (product) =>
-                      product.category === collection.category
-                  );
-
-                  const totalStock = collectionProducts.reduce(
-                    (total, product) => total + Number(product.stock || 0),
-                    0
-                  );
-
-                  const image = collectionProducts[0]?.image;
-
-                  return (
-                    <button
-                      key={collection.category}
-                      type="button"
-                      onClick={() =>
-                        setCollectionFilter(collection.name)
-                      }
-                      className="w-full flex items-center gap-3 text-left group"
-                    >
-
-                      {image ? (
-                        <img
-                          src={image}
-                          alt={collection.name}
-                          className="w-12 h-12 object-cover"
-                        />
-                      ) : (
-                        <div className="w-12 h-12 bg-[#e9ebe4]" />
-                      )}
-
-                      <div className="flex-1">
-                        <p className="text-xs">
-                          {collection.name}
-                        </p>
-
-                        <p className="text-[10px] text-[#85877b] mt-1">
-                          {collectionProducts.length} products · {totalStock} pieces available
-                        </p>
-                      </div>
-
-                      <span className="text-sm group-hover:translate-x-1 transition">
-                        ↗
-                      </span>
-
-                    </button>
                   );
                 })}
 
-              </div>
+                {/* EMPTY STATE */}
+                {filteredProducts.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan="7"
+                      className="text-center py-12 text-[#858779]"
+                    >
+                      No products found.
+                    </td>
+                  </tr>
+                )}
 
-            </section>
+              </tbody>
+            </table>
+          </div>
+
+          {/* TABLE FOOTER */}
+          <div className="px-5 py-4 text-xs text-[#858779]">
+            Showing {filteredProducts.length} of {totalProducts} products
+          </div>
+
+        </div>
+
+        {/* INVENTORY NOTES */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+
+          <div className="bg-[#fffefa] border border-[#deded3] rounded p-5">
+
+            <div className="flex justify-between items-center mb-5">
+              <h2 className="font-semibold text-[#284333]">
+                Small-batch planning
+              </h2>
+
+              <span className="text-xs text-[#858779]">
+                Inventory notes
+              </span>
+            </div>
+
+            {products
+              .filter(
+                (product) =>
+                  Number(product.stock || 0) > 0 &&
+                  Number(product.stock || 0) <= 8
+              )
+              .slice(0, 3)
+              .map((product) => (
+                <div
+                  key={product.id}
+                  className="mb-5 last:mb-0"
+                >
+                  <div className="flex justify-between items-center gap-3">
+                    <p className="text-sm text-[#284333]">
+                      {product.name}
+                    </p>
+
+                    <span className="bg-[#f7ecd5] text-[#a56a1c] px-2 py-1 rounded text-xs">
+                      {product.stock} available
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-[#858779] mt-2">
+                    Review stock before replenishing.
+                  </p>
+                </div>
+              ))}
+
+            {lowStockProducts === 0 && (
+              <p className="text-sm text-[#858779]">
+                All products have sufficient stock.
+              </p>
+            )}
 
           </div>
 
-          {/* BOTANICAL NOTE */}
-          <div className="bg-[#e8ecdf] text-[#426653] p-4 mt-5 flex items-center gap-4">
-            <span className="text-xl">♧</span>
+          {/* COLLECTION SUMMARY */}
+          <div className="bg-[#fffefa] border border-[#deded3] rounded p-5">
 
-            <p className="text-xs leading-5">
-              Every print is unique. Keep product photographs, botanical
-              palettes and care instructions up to date so customers know
-              what makes their piece special.
-            </p>
+            <h2 className="font-semibold text-[#284333] mb-5">
+              Collection overview
+            </h2>
+
+            {[
+              { label: "Wear & Carry", value: "wear" },
+              { label: "Home & Living", value: "home" },
+              { label: "Gift Card", value: "gift" },
+            ].map((category) => {
+              const count = products.filter(
+                (product) => product.category === category.value
+              ).length;
+
+              return (
+                <div
+                  key={category.value}
+                  className="mb-5 last:mb-0"
+                >
+                  <div className="flex justify-between text-sm mb-2">
+                    <span className="text-[#526354]">
+                      {category.label}
+                    </span>
+
+                    <span className="text-[#284333] font-medium">
+                      {count} products
+                    </span>
+                  </div>
+
+                  <div className="w-full h-2 bg-[#edf0e7] rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-[#426653] rounded-full"
+                      style={{
+                        width: `${
+                          totalProducts > 0
+                            ? (count / totalProducts) * 100
+                            : 0
+                        }%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+
           </div>
 
-          {/* FOOTER */}
-          <footer className="flex flex-col sm:flex-row justify-between gap-2 text-[10px] text-[#85877b] mt-7 pb-3">
-            <p>© 2026 Ecoprint Studio</p>
-            <p>Last synced just now · All systems healthy</p>
-          </footer>
-
-        </main>
+        </div>
 
       </div>
-    </div>
+    </AdminLayout>
   );
 }

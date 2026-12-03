@@ -1,6 +1,6 @@
-import Topbar from "../../../components/Topbar";
-import Navbar from "../../../components/Navbar";
-import Footer from "../../../components/Footer";
+import Topbar from "../../../components/client/Topbar";
+import Navbar from "../../../components/client/Navbar";
+import Footer from "../../../components/client/Footer";
 import { useState } from "react";
 
 import ProductSort from "./ProductSort";

@@ -1,6 +1,6 @@
-import Footer from "../../components/Footer";
-import Navbar from "../../components/Navbar";
-import Topbar from "../../components/Topbar";
+import Footer from "../../components/client/Footer";
+import Navbar from "../../components/client/Navbar";
+import Topbar from "../../components/client/Topbar";
 
 export default function Journal() {
   return (

@@ -1,191 +1,197 @@
 import { useMemo, useState } from "react";
+import {
+  FiShoppingBag,
+  FiClock,
+  FiPackage,
+  FiCheckCircle,
+  FiSearch,
+  FiDownload,
+  FiArrowUpRight,
+} from "react-icons/fi";
 
-const initialOrders = [
+import AdminLayout from "../../components/admin/AdminLayout";
+
+// SAMPLE ORDER DATA
+const ordersData = [
   {
-    id: "EC1048",
-    initials: "MR",
-    customer: "Maya Rahman",
-    product: "Eucalyptus Silk Scarf",
-    dispatch: "Oct 21",
-    status: "Awaiting payment",
-    total: 74,
-    delivery: "Standard delivery",
+    id: "ARK-1001",
+    customer: "Sarah Anderson",
+    email: "sarah.anderson@email.com",
+    date: "2026-12-01",
+    items: 2,
+    total: 125,
+    payment: "Bank Transfer",
+    status: "completed",
   },
   {
-    id: "EC1047",
-    initials: "AL",
-    customer: "Anna Liu",
-    product: "Fern Everyday Tote",
-    dispatch: "Oct 20",
-    status: "Processing",
-    total: 48,
-    delivery: "Standard delivery",
+    id: "ARK-1002",
+    customer: "Emily Parker",
+    email: "emily.parker@email.com",
+    date: "2026-12-02",
+    items: 1,
+    total: 85,
+    payment: "Credit Card",
+    status: "pending",
   },
   {
-    id: "EC1046",
-    initials: "JS",
-    customer: "James Sullivan",
-    product: "Botanical Table Runner",
-    dispatch: "Oct 20",
-    status: "Processing",
-    total: 60,
-    delivery: "Studio pickup",
+    id: "ARK-1003",
+    customer: "Olivia Martin",
+    email: "olivia.martin@email.com",
+    date: "2026-12-02",
+    items: 3,
+    total: 210,
+    payment: "Bank Transfer",
+    status: "processing",
   },
   {
-    id: "EC1045",
-    initials: "SW",
-    customer: "Sofia Wilson",
-    product: "Leaf Impression Journal",
-    dispatch: "Oct 16",
-    status: "Shipped",
-    total: 30,
-    delivery: "Standard delivery",
+    id: "ARK-1004",
+    customer: "Sophia Williams",
+    email: "sophia.w@email.com",
+    date: "2026-12-03",
+    items: 1,
+    total: 42,
+    payment: "E-Wallet",
+    status: "shipped",
   },
   {
-    id: "EC1044",
-    initials: "DP",
-    customer: "Daniel Park",
-    product: "Eucalyptus Silk Scarf",
-    dispatch: "Oct 12",
-    status: "Delivered",
-    total: 74,
-    delivery: "Standard delivery",
+    id: "ARK-1005",
+    customer: "Isabella Brown",
+    email: "isabella.b@email.com",
+    date: "2026-12-03",
+    items: 2,
+    total: 95,
+    payment: "Credit Card",
+    status: "processing",
   },
   {
-    id: "EC1043",
-    initials: "LP",
-    customer: "Lila Putri",
-    product: "Woodland Linen Cushion",
-    dispatch: "Oct 20",
-    status: "Ready for pickup",
-    total: 48,
-    delivery: "Studio pickup",
+    id: "ARK-1006",
+    customer: "Charlotte Davis",
+    email: "charlotte.d@email.com",
+    date: "2026-11-30",
+    items: 1,
+    total: 51,
+    payment: "Bank Transfer",
+    status: "cancelled",
   },
   {
-    id: "EC1042",
-    initials: "ET",
-    customer: "Emma Taylor",
-    product: "Little Leaf Pouch × 2",
-    dispatch: "Oct 20",
-    status: "Processing",
-    total: 62,
-    delivery: "Standard delivery",
-  },
-  {
-    id: "EC1041",
-    initials: "OC",
-    customer: "Oliver Chen",
-    product: "Botanical Table Runner",
-    dispatch: "Oct 19",
-    status: "Awaiting payment",
-    total: 60,
-    delivery: "Standard delivery",
+    id: "ARK-1007",
+    customer: "Amelia Wilson",
+    email: "amelia.w@email.com",
+    date: "2026-11-29",
+    items: 2,
+    total: 145,
+    payment: "E-Wallet",
+    status: "completed",
   },
 ];
-
-const tabs = [
-  "All orders",
-  "Awaiting payment",
-  "Processing",
-  "Shipped",
-  "Completed",
-];
-
-function StatusBadge({ status }) {
-  const styles = {
-    "Awaiting payment": "bg-[#f5ead3] text-[#a87931]",
-    Processing: "bg-[#e9ebe4] text-[#536b57]",
-    Shipped: "bg-[#e5ecdf] text-[#496a4e]",
-    Delivered: "bg-[#e5ecdf] text-[#496a4e]",
-    "Ready for pickup": "bg-[#e5ecdf] text-[#496a4e]",
-  };
-
-  return (
-    <span
-      className={`inline-block whitespace-nowrap rounded px-2.5 py-1 text-[11px] ${
-        styles[status] || "bg-gray-100 text-gray-600"
-      }`}
-    >
-      {status}
-    </span>
-  );
-}
-
-function StatCard({ title, value, description }) {
-  return (
-    <div className="border border-[#deded3] bg-[#fffefa] rounded-md p-5">
-      <p className="text-xs text-[#85877b]">{title}</p>
-      <h2 className="text-3xl font-medium text-[#294638] mt-2">
-        {value}
-      </h2>
-      <p className="text-[11px] text-[#476650] mt-3">
-        {description}
-      </p>
-    </div>
-  );
-}
 
 export default function AdminOrder() {
-  const [orders] = useState(initialOrders);
-  const [activeTab, setActiveTab] = useState("All orders");
-  const [search, setSearch] = useState("");
-  const [deliveryFilter, setDeliveryFilter] = useState("All delivery");
+  const [orders] = useState(ordersData);
 
+  const [search, setSearch] = useState("");
+  const [activeTab, setActiveTab] = useState("all");
+  const [paymentFilter, setPaymentFilter] = useState("all");
+
+  // ORDER STATISTICS
+  const totalOrders = orders.length;
+
+  const pendingOrders = orders.filter(
+    (order) => order.status === "pending"
+  ).length;
+
+  const processingOrders = orders.filter(
+    (order) => order.status === "processing"
+  ).length;
+
+  const completedOrders = orders.filter(
+    (order) => order.status === "completed"
+  ).length;
+
+  const totalRevenue = orders
+    .filter((order) => order.status === "completed")
+    .reduce((total, order) => total + order.total, 0);
+
+  // STATUS LABEL
+  const getStatusStyle = (status) => {
+    const styles = {
+      pending: "bg-[#f7ecd5] text-[#a56a1c]",
+      processing: "bg-blue-100 text-blue-700",
+      shipped: "bg-purple-100 text-purple-700",
+      completed: "bg-[#e8eddf] text-[#426653]",
+      cancelled: "bg-red-100 text-red-700",
+    };
+
+    return styles[status] || "bg-gray-100 text-gray-600";
+  };
+
+  const getStatusLabel = (status) => {
+    const labels = {
+      pending: "Pending",
+      processing: "Processing",
+      shipped: "Shipped",
+      completed: "Completed",
+      cancelled: "Cancelled",
+    };
+
+    return labels[status] || status;
+  };
+
+  // FILTER ORDERS
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
-      const matchesTab =
-        activeTab === "All orders"
-          ? true
-          : activeTab === "Completed"
-          ? ["Delivered"].includes(order.status)
-          : order.status === activeTab;
+      const searchValue = search.toLowerCase();
 
-      const searchText = search.toLowerCase();
+      const matchSearch =
+        order.id.toLowerCase().includes(searchValue) ||
+        order.customer.toLowerCase().includes(searchValue) ||
+        order.email.toLowerCase().includes(searchValue);
 
-      const matchesSearch =
-        order.id.toLowerCase().includes(searchText) ||
-        order.customer.toLowerCase().includes(searchText) ||
-        order.product.toLowerCase().includes(searchText);
+      const matchTab =
+        activeTab === "all" || order.status === activeTab;
 
-      const matchesDelivery =
-        deliveryFilter === "All delivery" ||
-        order.delivery === deliveryFilter;
+      const matchPayment =
+        paymentFilter === "all" ||
+        order.payment === paymentFilter;
 
-      return matchesTab && matchesSearch && matchesDelivery;
+      return matchSearch && matchTab && matchPayment;
     });
-  }, [orders, activeTab, search, deliveryFilter]);
+  }, [orders, search, activeTab, paymentFilter]);
 
+  // EXPORT CSV
   const exportOrders = () => {
     const headers = [
-      "Order",
+      "Order ID",
       "Customer",
-      "Product",
-      "Dispatch",
-      "Status",
+      "Email",
+      "Date",
+      "Items",
       "Total",
-      "Delivery",
+      "Payment",
+      "Status",
     ];
 
     const rows = filteredOrders.map((order) => [
       order.id,
       order.customer,
-      order.product,
-      order.dispatch,
-      order.status,
+      order.email,
+      order.date,
+      order.items,
       order.total,
-      order.delivery,
+      order.payment,
+      order.status,
     ]);
 
-    const csv = [
-      headers,
-      ...rows,
-    ]
+    const csv = [headers, ...rows]
       .map((row) =>
-        row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")
+        row
+          .map((value) =>
+            `"${String(value ?? "").replace(/"/g, '""')}"`
+          )
+          .join(",")
       )
       .join("\n");
 
-    const blob = new Blob([csv], {
+    const blob = new Blob(["\uFEFF" + csv], {
       type: "text/csv;charset=utf-8;",
     });
 
@@ -199,399 +205,288 @@ export default function AdminOrder() {
     URL.revokeObjectURL(url);
   };
 
-  const stats = [
-    {
-      title: "Orders this period",
-      value: "186",
-      description: "↗ 12.4% vs. previous period",
-    },
-    {
-      title: "Awaiting fulfillment",
-      value: "12",
-      description: "3 scheduled to dispatch tomorrow",
-    },
-    {
-      title: "Awaiting payment",
-      value: "4",
-      description: "$256.00 in reserved products",
-    },
-    {
-      title: "Ready for pickup",
-      value: "2",
-      description: "Bandung studio · Free pickup",
-    },
-  ];
+  const formatDate = (date) => {
+    return new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
+  const formatCurrency = (amount) => {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 0,
+    }).format(amount);
+  };
 
   return (
-    <div className="min-h-screen bg-[#f2f3ec] text-[#294638] flex">
+    <AdminLayout>
+      <div className="space-y-6">
 
-      {/* SIDEBAR */}
-      <aside className="hidden lg:flex w-[225px] bg-[#284d3b] text-[#dce5d9] flex-col shrink-0 min-h-screen px-5 py-7">
+        {/* HEADER */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-4xl font-primary text-[#284333]">
+              Orders & Bookings
+            </h1>
 
-        <div className="text-3xl font-primary text-white mb-10">
-          ♧ ecoprint
+            <p className="text-sm text-[#858779] mt-2">
+              Every order tells a story. Keep each one moving thoughtfully.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={exportOrders}
+            className="flex items-center justify-center gap-2 bg-[#284d3b] text-white px-5 py-3 rounded text-sm hover:bg-[#365b47] transition"
+          >
+            <FiDownload size={16} />
+            Export orders
+          </button>
         </div>
 
-        <p className="text-[10px] tracking-wider text-[#a9b9a9] mb-7">
-          STUDIO ADMIN
-        </p>
-
-        <nav className="space-y-2 text-sm">
+        {/* STATISTICS */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
           {[
-            ["▦", "Overview", "/admin"],
-            ["▣", "Orders & bookings", "/admin/orders"],
-            ["⬡", "Products", "/admin/products"],
-            ["◦", "Customers", "/admin/customers"],
-            ["↗", "Sales & reports", "/admin/reports"],
-            ["♧", "Discounts", "/admin/discounts"],
-          ].map(([icon, label, path]) => (
-            <a
-              key={label}
-              href={path}
-              className={`flex items-center gap-3 px-3 py-3 rounded ${
-                label === "Orders & bookings"
-                  ? "bg-[#426653] text-white"
-                  : "hover:bg-[#365b47]"
-              }`}
-            >
-              <span>{icon}</span>
-              <span>{label}</span>
+            {
+              label: "Total orders",
+              value: totalOrders,
+              note: "All recorded orders",
+              icon: FiShoppingBag,
+            },
+            {
+              label: "Pending orders",
+              value: pendingOrders,
+              note: "Waiting for confirmation",
+              icon: FiClock,
+            },
+            {
+              label: "Processing",
+              value: processingOrders,
+              note: "Being prepared",
+              icon: FiPackage,
+            },
+            {
+              label: "Completed",
+              value: completedOrders,
+              note: "Successfully completed",
+              icon: FiCheckCircle,
+            },
+          ].map((item) => {
+            const Icon = item.icon;
 
-              {label === "Orders & bookings" && (
-                <span className="ml-auto text-xs">12</span>
-              )}
-            </a>
-          ))}
+            return (
+              <div
+                key={item.label}
+                className="bg-[#fffefa] border border-[#deded3] rounded p-5"
+              >
+                <div className="flex justify-between items-center">
+                  <p className="text-xs text-[#858779]">
+                    {item.label}
+                  </p>
 
-        </nav>
+                  <Icon size={19} className="text-[#426653]" />
+                </div>
 
-        <div className="border-t border-[#496957] mt-7 pt-5 space-y-2 text-sm">
-          <a href="#" className="block px-3 py-3">⚙ Settings</a>
-          <a href="#" className="block px-3 py-3">ⓘ Help & support</a>
-          <a href="/" className="block px-3 py-3">↗ Visit storefront</a>
+                <h2 className="text-3xl text-[#284333] mt-3">
+                  {item.value}
+                </h2>
+
+                <p className="text-xs text-[#858779] mt-2">
+                  {item.note}
+                </p>
+              </div>
+            );
+          })}
+
         </div>
 
-        <div className="bg-[#365b47] p-4 rounded mt-8">
-          <p className="text-2xl mb-2">♧</p>
-          <h3 className="font-primary text-xl text-white">
-            Room to grow.
-          </h3>
-          <p className="text-xs text-[#bdcdbf] mt-2 leading-5">
-            Your next botanical collection starts with a single leaf.
-          </p>
-          <a href="#" className="text-xs text-white block mt-4">
-            Add a new product ↗
-          </a>
-        </div>
-
-        <div className="mt-auto border-t border-[#496957] pt-5 flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-[#e8ecdf] text-[#294638] flex items-center justify-center text-xs">
-            NS
-          </div>
+        {/* REVENUE SUMMARY */}
+        <div className="bg-[#284d3b] text-white rounded p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <p className="text-xs text-white">Nadia Sari</p>
-            <p className="text-[10px] text-[#a9b9a9]">Studio owner</p>
-          </div>
-        </div>
-
-      </aside>
-
-      {/* MAIN CONTENT */}
-      <div className="flex-1 min-w-0">
-
-        {/* TOPBAR */}
-        <header className="h-[66px] bg-[#fffefa] border-b border-[#deded3] flex items-center justify-between px-5 lg:px-8">
-          <p className="text-xs text-[#85877b]">
-            Workspace&nbsp; / &nbsp;Orders & bookings
-          </p>
-
-          <div className="flex items-center gap-5">
-            <div className="hidden sm:block bg-[#f5f4ee] px-4 py-3 rounded w-52 text-xs text-[#85877b]">
-              ⌕ &nbsp; Search orders, products...
-            </div>
-
-            <span>♧</span>
-
-            <div className="w-8 h-8 rounded-full bg-[#e8ecdf] flex items-center justify-center text-[10px]">
-              NS
-            </div>
-          </div>
-        </header>
-
-        <main className="p-5 lg:p-7">
-
-          {/* PAGE TITLE */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
-            <div>
-              <h1 className="text-3xl lg:text-4xl font-primary">
-                Orders & bookings
-              </h1>
-              <p className="text-xs text-[#85877b] mt-2">
-                Every little piece of nature, from reservation to doorstep.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              className="bg-[#284d3b] text-white px-4 py-3 rounded text-xs hover:bg-[#1d3d2d] transition"
-            >
-              Create order&nbsp; +
-            </button>
-          </div>
-
-          {/* STATISTICS */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
-            {stats.map((stat) => (
-              <StatCard key={stat.title} {...stat} />
-            ))}
-          </div>
-
-          {/* ALERT */}
-          <div className="bg-[#f5ecd8] text-[#66583c] rounded p-4 flex flex-wrap items-center justify-between gap-3 mb-5">
-            <p className="text-xs">
-              ◷ &nbsp; 2 product reservations expire today. Send a reminder before their 24-hour hold ends.
+            <p className="text-sm text-[#d6e1d6]">
+              Revenue from completed orders
             </p>
 
-            <button className="text-xs text-[#a87931]">
-              Review reservations&nbsp; →
-            </button>
+            <h2 className="text-3xl mt-2">
+              {formatCurrency(totalRevenue)}
+            </h2>
           </div>
 
-          {/* ORDERS TABLE */}
-          <section className="bg-[#fffefa] border border-[#deded3] rounded-md">
+          <div className="flex items-center gap-2 text-sm text-[#d6e1d6]">
+            <FiArrowUpRight size={18} />
+            <span>{completedOrders} completed orders</span>
+          </div>
+        </div>
 
-            {/* TABS */}
-            <div className="px-5 pt-5">
-              <div className="flex gap-6 overflow-x-auto border-b border-[#deded3]">
-                {tabs.map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setActiveTab(tab)}
-                    className={`text-xs pb-4 whitespace-nowrap ${
-                      activeTab === tab
-                        ? "text-[#294638] font-semibold border-b-2 border-[#426653]"
-                        : "text-[#85877b]"
-                    }`}
-                  >
-                    {tab}
-                    {tab === "All orders" && " 186"}
-                    {tab === "Awaiting payment" && " 4"}
-                    {tab === "Processing" && " 12"}
-                  </button>
-                ))}
-              </div>
+        {/* ORDERS TABLE */}
+        <div className="bg-[#fffefa] border border-[#deded3] rounded overflow-hidden">
+
+          {/* TABS */}
+          <div className="px-5 pt-5">
+            <div className="flex gap-6 border-b border-[#deded3] text-sm overflow-x-auto">
+
+              {[
+                { label: "All orders", value: "all", count: totalOrders },
+                { label: "Pending", value: "pending", count: pendingOrders },
+                { label: "Processing", value: "processing", count: processingOrders },
+                {
+                  label: "Shipped",
+                  value: "shipped",
+                  count: orders.filter((order) => order.status === "shipped").length,
+                },
+                { label: "Completed", value: "completed", count: completedOrders },
+                {
+                  label: "Cancelled",
+                  value: "cancelled",
+                  count: orders.filter((order) => order.status === "cancelled").length,
+                },
+              ].map((tab) => (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => setActiveTab(tab.value)}
+                  className={`pb-3 whitespace-nowrap transition ${
+                    activeTab === tab.value
+                      ? "border-b-2 border-[#284d3b] text-[#284d3b] font-semibold"
+                      : "text-[#858779] hover:text-[#284d3b]"
+                  }`}
+                >
+                  {tab.label} {tab.count}
+                </button>
+              ))}
+
             </div>
+          </div>
 
-            {/* TABLE FILTERS */}
-            <div className="p-5 flex flex-col md:flex-row gap-3 justify-between">
+          {/* SEARCH AND FILTER */}
+          <div className="p-5 flex flex-col lg:flex-row gap-3 justify-between">
+
+            <div className="flex items-center gap-2 bg-[#f6f5ef] px-3 py-3 rounded w-full lg:max-w-sm">
+              <FiSearch className="text-[#858779]" />
 
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="⌕  Search order number, customer or product"
-                className="bg-[#f5f4ee] rounded px-4 py-3 text-xs w-full md:max-w-xs outline-none focus:ring-1 focus:ring-[#426653]"
+                placeholder="Search order ID or customer..."
+                className="bg-transparent text-sm outline-none w-full"
               />
-
-              <div className="flex flex-wrap gap-2">
-
-                <button className="border border-[#deded3] rounded px-3 py-2 text-xs">
-                  Oct 1 – 18, 2026 &nbsp; ▦
-                </button>
-
-                <select
-                  value={deliveryFilter}
-                  onChange={(e) => setDeliveryFilter(e.target.value)}
-                  className="border border-[#deded3] rounded px-3 py-2 text-xs bg-white outline-none"
-                >
-                  <option>All delivery</option>
-                  <option>Standard delivery</option>
-                  <option>Studio pickup</option>
-                </select>
-
-                <button
-                  onClick={exportOrders}
-                  className="border border-[#deded3] rounded px-3 py-2 text-xs hover:bg-[#f5f4ee]"
-                >
-                  Export&nbsp; ↓
-                </button>
-
-              </div>
             </div>
 
-            {/* TABLE */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-left min-w-[850px]">
-
-                <thead className="bg-[#f0f1e9] text-[10px] text-[#85877b]">
-                  <tr>
-                    <th className="px-5 py-3 font-medium">Order</th>
-                    <th className="px-5 py-3 font-medium">Customer</th>
-                    <th className="px-5 py-3 font-medium">Product</th>
-                    <th className="px-5 py-3 font-medium">Dispatch</th>
-                    <th className="px-5 py-3 font-medium">Status</th>
-                    <th className="px-5 py-3 font-medium">Total</th>
-                    <th className="px-5 py-3"></th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {filteredOrders.map((order) => (
-                    <tr
-                      key={order.id}
-                      className="border-b border-[#deded3] hover:bg-[#fafaf5] transition"
-                    >
-                      <td className="px-5 py-4 text-xs font-medium">
-                        #{order.id}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-7 h-7 rounded-full bg-[#e8ecdf] text-[#426653] flex items-center justify-center text-[10px]">
-                            {order.initials}
-                          </div>
-
-                          <span className="text-xs whitespace-nowrap">
-                            {order.customer}
-                          </span>
-                        </div>
-                      </td>
-
-                      <td className="px-5 py-4 text-xs">
-                        {order.product}
-                      </td>
-
-                      <td className="px-5 py-4 text-xs whitespace-nowrap">
-                        {order.dispatch}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <StatusBadge status={order.status} />
-                      </td>
-
-                      <td className="px-5 py-4 text-xs whitespace-nowrap">
-                        ${order.total.toFixed(2)}
-                      </td>
-
-                      <td className="px-5 py-4 text-lg">
-                        <button type="button" aria-label={`More actions for ${order.id}`}>
-                          ···
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-
-                  {filteredOrders.length === 0 && (
-                    <tr>
-                      <td colSpan="7" className="text-center py-10 text-sm text-[#85877b]">
-                        No orders found.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-
-              </table>
-            </div>
-
-            {/* TABLE FOOTER */}
-            <div className="px-5 py-4 flex justify-between items-center text-[10px] text-[#85877b]">
-              <span>
-                Showing {filteredOrders.length} of 186 orders · Amounts in USD
-              </span>
-
-              <div className="flex gap-4 text-[#294638]">
-                <button type="button">‹</button>
-                <button type="button">1</button>
-                <button type="button">2</button>
-                <button type="button">3</button>
-                <button type="button">›</button>
-              </div>
-            </div>
-
-          </section>
-
-          {/* BOTTOM INFORMATION */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 mt-5">
-
-            {/* UPCOMING DISPATCHES */}
-            <section className="bg-[#fffefa] border border-[#deded3] rounded-md p-5">
-
-              <div className="flex justify-between items-center mb-5">
-                <h2 className="font-semibold text-sm">
-                  Upcoming dispatches
-                </h2>
-
-                <button className="text-xs text-[#85877b]">
-                  View schedule ↗
-                </button>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-
-                {[
-                  ["MON · TODAY", "19", "2 orders", "1 payment pending"],
-                  ["TUE · TOMORROW", "20", "3 orders", "Ready to prepare"],
-                  ["WEDNESDAY", "21", "4 orders", "1 reserved piece"],
-                ].map(([day, date, orders, note]) => (
-                  <div key={day} className="bg-[#f5f4ee] p-3">
-                    <p className="text-[9px] text-[#85877b]">
-                      {day}
-                    </p>
-
-                    <p className="text-3xl font-primary mt-4">
-                      {date}
-                    </p>
-
-                    <p className="text-xs mt-2">{orders}</p>
-
-                    <p className="text-[9px] text-[#85877b] mt-2">
-                      {note}
-                    </p>
-                  </div>
-                ))}
-
-              </div>
-
-            </section>
-
-            {/* RESERVATION WORKFLOW */}
-            <section className="bg-[#fffefa] border border-[#deded3] rounded-md p-5">
-
-              <div className="flex justify-between items-center">
-                <h2 className="font-semibold text-sm">
-                  Reservation to delivery
-                </h2>
-
-                <span className="text-[10px] text-[#85877b]">
-                  Studio workflow
-                </span>
-              </div>
-
-              <p className="text-xs text-[#85877b] mt-5 mb-5 leading-5">
-                Bookings reserve products, not workshops. A piece is held for
-                24 hours before payment.
-              </p>
-
-              <div className="space-y-3 text-xs">
-                <p>01 &nbsp; Confirm payment & prepare the piece</p>
-                <p>02 &nbsp; Wrap with care · plastic-free, ready for gifting</p>
-                <p>03 &nbsp; Dispatch in 2–3 business days & share tracking</p>
-              </div>
-
-            </section>
+            <select
+              value={paymentFilter}
+              onChange={(e) => setPaymentFilter(e.target.value)}
+              className="border border-[#deded3] rounded px-3 py-2 text-sm bg-white outline-none"
+            >
+              <option value="all">All payment methods</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Credit Card">Credit Card</option>
+              <option value="E-Wallet">E-Wallet</option>
+            </select>
 
           </div>
 
-          {/* FOOTER */}
-          <footer className="flex flex-col sm:flex-row justify-between gap-2 text-[10px] text-[#85877b] mt-7 pb-3">
-            <p>© 2026 Ecoprint Studio</p>
-            <p>Last synced just now · All systems healthy</p>
-          </footer>
+          {/* TABLE */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left whitespace-nowrap">
 
-        </main>
+              <thead className="bg-[#f0f1e9] text-[#858779] text-xs">
+                <tr>
+                  <th className="px-5 py-4">Order</th>
+                  <th className="px-5 py-4">Customer</th>
+                  <th className="px-5 py-4">Date</th>
+                  <th className="px-5 py-4">Items</th>
+                  <th className="px-5 py-4">Total</th>
+                  <th className="px-5 py-4">Payment</th>
+                  <th className="px-5 py-4">Status</th>
+                  <th className="px-5 py-4">Action</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {filteredOrders.map((order) => (
+                  <tr
+                    key={order.id}
+                    className="border-b border-[#deded3] hover:bg-[#faf9f4] transition"
+                  >
+                    <td className="px-5 py-4">
+                      <p className="font-medium text-[#284333]">
+                        {order.id}
+                      </p>
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <p className="font-medium text-[#284333]">
+                        {order.customer}
+                      </p>
+
+                      <p className="text-xs text-[#858779] mt-1">
+                        {order.email}
+                      </p>
+                    </td>
+
+                    <td className="px-5 py-4 text-[#526354]">
+                      {formatDate(order.date)}
+                    </td>
+
+                    <td className="px-5 py-4 text-[#526354]">
+                      {order.items} items
+                    </td>
+
+                    <td className="px-5 py-4 font-medium text-[#284333]">
+                      {formatCurrency(order.total)}
+                    </td>
+
+                    <td className="px-5 py-4 text-[#526354]">
+                      {order.payment}
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <span
+                        className={`px-2 py-1 rounded text-xs ${getStatusStyle(order.status)}`}
+                      >
+                        {getStatusLabel(order.status)}
+                      </span>
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <button
+                        type="button"
+                        title="View order"
+                        className="text-[#426653] hover:text-[#284333] font-medium"
+                      >
+                        View
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+
+                {filteredOrders.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan="8"
+                      className="text-center py-12 text-[#858779]"
+                    >
+                      No orders found.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* TABLE FOOTER */}
+          <div className="px-5 py-4 text-xs text-[#858779]">
+            Showing {filteredOrders.length} of {totalOrders} orders
+          </div>
+
+        </div>
+
       </div>
-    </div>
+    </AdminLayout>
   );
 }
