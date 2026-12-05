@@ -183,9 +183,7 @@ export default function ProductDetail() {
       <Topbar />
       <Navbar />
 
-      {/* ========================================
-          PRODUCT DETAIL
-      ======================================== */}
+      {/* PRODUCT DETAIL */}
       <section className="bg-primary pt-8 pb-14">
         <div className="container mx-auto px-4 lg:px-8">
           {/* BREADCRUMB */}
@@ -207,9 +205,7 @@ export default function ProductDetail() {
 
           {/* MAIN PRODUCT GRID */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10">
-            {/* ========================================
-                LEFT - PRODUCT GALLERY
-            ======================================== */}
+            {/* LEFT - PRODUCT GALLERY */}
             <div>
               {/* MAIN IMAGE */}
               <div className="relative bg-[#ebe7dc] overflow-hidden">
@@ -266,9 +262,7 @@ export default function ProductDetail() {
               </div>
             </div>
 
-            {/* ========================================
-                RIGHT - PRODUCT INFORMATION
-            ======================================== */}
+            {/* RIGHT - PRODUCT INFORMATION */}
             <div className="flex flex-col">
               {/* CATEGORY */}
               <p className="text-[10px] uppercase tracking-wider text-[#858779] mb-4">
@@ -430,9 +424,7 @@ export default function ProductDetail() {
         </div>
       </section>
 
-      {/* ========================================
-          PRODUCT STORY & ACCORDION
-      ======================================== */}
+      {/* PRODUCT STORY & ACCORDION*/}
       <section className="bg-[#ebe6d8] py-16 lg:py-20">
         <div className="container mx-auto px-4 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20">

@@ -17,7 +17,7 @@ function Navbar() {
 
   return (
     <div className="bg-primary pt-7 pb-7 flex items-center justify-between">
-      <div className="container mx-auto flex items-center justify-between">
+      <div className="container mx-auto px-4 lg:px-8 flex items-center justify-between">
         <a className="flex items-center gap-2" href="/">
           <h1 className="text-3xl font-semibold text-secondary mt-2">Arkaz</h1>
         </a>

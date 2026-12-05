@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 export default function Footer() {
   return (
     <div className="bg-secondary pt-20">
-      <div className="container mx-auto">
+      <div className="container mx-auto px-4 lg:px-8">
         <div className="flex justify-between gap-30">
           <div className="flex flex-col gap-6">
             <h1 className="text-3xl font-semibold text-primary">Arkaz</h1>
