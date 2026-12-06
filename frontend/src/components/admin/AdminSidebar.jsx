@@ -1,10 +1,19 @@
 import { NavLink } from "react-router-dom";
+
 import { RxDashboard } from "react-icons/rx";
 import { LuBoxes } from "react-icons/lu";
 import { PiShoppingCart } from "react-icons/pi";
 import { FaRegUser } from "react-icons/fa";
 import { MdOutlineReport } from "react-icons/md";
 import { MdOutlineDiscount } from "react-icons/md";
+
+import {
+  FiChevronLeft,
+  FiChevronRight,
+  FiX,
+  FiSettings,
+  FiHelpCircle,
+} from "react-icons/fi";
 
 const navigation = [
   {
@@ -39,42 +48,165 @@ const navigation = [
   },
 ];
 
-export default function AdminSidebar() {
+export default function AdminSidebar({
+  isCollapsed,
+  isMobileOpen,
+  onToggle,
+  onClose,
+}) {
   return (
-    <aside className="w-56 bg-[#284d3b] text-white p-5 h-screen sticky top-0 self-start overflow-y-auto shrink-0">
-      {/* LOGO */}
-      <h1 className="text-2xl font-primary mb-10">ecoprint</h1>
+    <>
+      {/* MOBILE OVERLAY */}
+      {isMobileOpen && (
+        <div
+          onClick={onClose}
+          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+        />
+      )}
 
-      <p className="text-xs text-gray-300 mb-6">STUDIO ADMIN</p>
+      {/* SIDEBAR */}
+      <aside
+        className={`
+          fixed lg:sticky
+          top-0 left-0 z-50
+          h-screen
+          bg-[#284d3b] text-white
+          flex flex-col
+          p-5
+          overflow-y-auto
+          shrink-0
+          transition-all duration-300 ease-in-out
 
-      {/* NAVIGATION */}
-      <nav className="space-y-2 text-sm">
-        {navigation.map((item) => {
-          const Icon = item.icon;
+          ${isCollapsed ? "lg:w-19" : "lg:w-56"}
 
-          return (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.path === "/admin"}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-3 rounded transition ${
-                  isActive
-                    ? "bg-[#426653] text-white"
-                    : "text-gray-300 hover:bg-[#365b47]"
-                }`
-              }
+          w-64
+          ${isMobileOpen
+            ? "translate-x-0"
+            : "-translate-x-full lg:translate-x-0"
+          }
+        `}
+      >
+
+        {/* HEADER */}
+        <div className="flex items-center justify-between mb-10">
+
+          {!isCollapsed && (
+            <h1 className="text-2xl font-primary whitespace-nowrap">
+              ecoprint
+            </h1>
+          )}
+
+          {/* DESKTOP COLLAPSE BUTTON */}
+          <button
+            type="button"
+            onClick={onToggle}
+            className="hidden lg:flex items-center justify-center
+              w-8 h-8 rounded-md text-gray-300
+              hover:bg-[#365b47] hover:text-white transition"
+            title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {isCollapsed ? (
+              <FiChevronRight size={20} />
+            ) : (
+              <FiChevronLeft size={20} />
+            )}
+          </button>
+
+          {/* MOBILE CLOSE BUTTON */}
+          <button
+            type="button"
+            onClick={onClose}
+            className="lg:hidden flex items-center justify-center
+              w-8 h-8 rounded-md hover:bg-[#365b47] transition"
+            aria-label="Close sidebar"
+          >
+            <FiX size={20} />
+          </button>
+
+        </div>
+
+        {/* ADMIN LABEL */}
+        {!isCollapsed && (
+          <p className="text-xs text-gray-300 mb-6 whitespace-nowrap">
+            STUDIO ADMIN
+          </p>
+        )}
+
+        {/* NAVIGATION */}
+        <nav className="space-y-2 text-sm">
+          {navigation.map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                end={item.path === "/admin"}
+                onClick={onClose}
+                title={isCollapsed ? item.label : ""}
+                className={({ isActive }) =>
+                  `flex items-center ${
+                    isCollapsed
+                      ? "justify-center"
+                      : "gap-3"
+                  }
+                  px-3 py-3 rounded transition
+                  ${
+                    isActive
+                      ? "bg-[#426653] text-white"
+                      : "text-gray-300 hover:bg-[#365b47]"
+                  }`
+                }
+              >
+                <Icon size={19} className="shrink-0" />
+
+                {!isCollapsed && (
+                  <span className="whitespace-nowrap">
+                    {item.label}
+                  </span>
+                )}
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        {/* BOTTOM SECTION */}
+        <div className="mt-auto pt-8">
+
+          <div className="border-t border-white/20 pt-5 space-y-2">
+
+            <button
+              type="button"
+              title={isCollapsed ? "Settings" : ""}
+              className={`w-full flex items-center ${
+                isCollapsed ? "justify-center" : "gap-3"
+              } px-3 py-3 text-gray-300 hover:bg-[#365b47] rounded transition`}
             >
-              {typeof item.icon === "string" ? (
-                <span>{item.icon}</span>
-              ) : (
-                <Icon size={18} />
+              <FiSettings size={18} className="shrink-0" />
+
+              {!isCollapsed && (
+                <span className="text-sm">Settings</span>
               )}
-              <span>{item.label}</span>
-            </NavLink>
-          );
-        })}
-      </nav>
-    </aside>
+            </button>
+
+            <button
+              type="button"
+              title={isCollapsed ? "Help & support" : ""}
+              className={`w-full flex items-center ${
+                isCollapsed ? "justify-center" : "gap-3"
+              } px-3 py-3 text-gray-300 hover:bg-[#365b47] rounded transition`}
+            >
+              <FiHelpCircle size={18} className="shrink-0" />
+
+              {!isCollapsed && (
+                <span className="text-sm">Help & support</span>
+              )}
+            </button>
+
+          </div>
+
+        </div>
+      </aside>
+    </>
   );
 }

@@ -381,7 +381,7 @@ export default function ProductDetail() {
                   type="button"
                   onClick={handleOrder}
                   disabled={product.stock <= 0}
-                  className="flex items-center justify-center gap-3 bg-secondary text-white px-4 py-3 text-xs hover:bg-[#365b47] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex items-center justify-center gap-3 bg-secondary text-white px-4 py-3 text-xs hover:bg-[#365b47] transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {product.stock > 0
                     ? `Reserve & order · ${formatPrice(product.price * quantity)}`

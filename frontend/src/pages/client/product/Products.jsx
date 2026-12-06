@@ -75,7 +75,7 @@ export default function Products() {
 
       {/* HERO SECTION */}
       <section className="bg-support" label="products">
-        <div className="container mx-auto">
+        <div className="container mx-auto px-4 lg:px-8">
           <div className="flex items-center justify-between gap-5">
             <div className="flex flex-col gap-3">
               {/* BREADCRUMB */}
@@ -107,7 +107,7 @@ export default function Products() {
 
       {/* PRODUCT SECTION */}
       <section className="bg-primary py-10">
-        <div className="container mx-auto">
+        <div className="container mx-auto px-4 lg:px-8">
           {/* TABS */}
           <div className="flex justify-between items-center mb-8">
             <ProductTabs activeTab={activeTab} setActiveTab={setActiveTab} />
