@@ -123,7 +123,7 @@ export default function Home() {
           </div>
 
           {/* BRAND VALUES */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 lg:gap-8 py-8 border-b border-secondary/20">
+          <div className="flex flex-col md:flex-row items-center justify-between md:items-center gap-8 py-8 border-b border-secondary/20">
             <div className="flex items-center gap-2">
               <img
                 src="./src/assets/icons/vector.svg"
