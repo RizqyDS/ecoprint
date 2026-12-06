@@ -117,13 +117,13 @@ export default function Home() {
               <img
                 src="./src/assets/img/hero.png"
                 alt="Botanical ecoprint collection"
-                className="w-full h-[350px] md:h-[500px] lg:h-[620px] object-cover"
+                className="w-full h-87.5 md:h-125 lg:h-155 object-cover"
               />
             </div>
           </div>
 
           {/* BRAND VALUES */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8 py-8 border-b border-secondary/20">
+          <div className="grid grid-cols-2 lg:grid-cols-4 lg:gap-8 py-8 border-b border-secondary/20">
             <div className="flex items-center gap-2">
               <img
                 src="./src/assets/icons/vector.svg"
@@ -209,7 +209,7 @@ export default function Home() {
                     <img
                       src={product.image}
                       alt={product.name}
-                      className="w-full aspect-[4/5] object-cover group-hover:scale-105 transition duration-500"
+                      className="w-full aspect-4/5 object-cover group-hover:scale-105 transition duration-500"
                     />
                   </div>
 
@@ -241,7 +241,7 @@ export default function Home() {
               <img
                 src="./src/assets/support.png"
                 alt="Botanical table runner"
-                className="w-full h-[350px] md:h-[480px] lg:h-[520px] object-cover"
+                className="w-full h-87.5 md:h-120 lg:h-130 object-cover"
               />
             </div>
 
@@ -313,7 +313,7 @@ export default function Home() {
           <img
             src="./src/assets/process.png"
             alt="Ecoprinting process"
-            className="w-full h-[300px] md:h-[450px] object-cover"
+            className="w-full h-75 md:h-112.5 object-cover"
           />
 
           {/* PROCESS STEPS */}
@@ -411,7 +411,7 @@ export default function Home() {
               <img
                 src="./src/assets/story.png"
                 alt="Ecoprint studio"
-                className="w-full h-[350px] md:h-[480px] lg:h-[520px] object-cover"
+                className="w-full h-87.5 md:h-120 lg:h-130 object-cover"
               />
             </div>
           </div>
@@ -486,7 +486,7 @@ export default function Home() {
                     <img
                       src={item.image}
                       alt={item.name}
-                      className="w-full aspect-[4/3] object-cover group-hover:scale-105 transition duration-500"
+                      className="w-full aspect-4/3 object-cover group-hover:scale-105 transition duration-500"
                     />
                   </div>
 
