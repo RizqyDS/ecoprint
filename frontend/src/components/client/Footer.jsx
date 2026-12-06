@@ -9,7 +9,7 @@ export default function Footer() {
           {/* BRAND */}
           <div className="flex flex-col gap-5">
             <Link to="/" className="w-fit">
-              <h1 className="text-4xl font-primary text-primary">ecoprint</h1>
+              <h1 className="text-4xl font-primary text-primary">Arkaz</h1>
             </Link>
 
             <p className="text-support text-base leading-7 max-w-sm">
@@ -18,7 +18,7 @@ export default function Footer() {
             </p>
 
             <p className="text-support text-sm">
-              Handcrafted in Bandung, Indonesia.
+              Handcrafted in Tangerang, Indonesia.
             </p>
           </div>
 
@@ -130,7 +130,7 @@ export default function Footer() {
         {/* FOOTER BOTTOM */}
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5 pt-10">
           <p className="text-support text-xs">
-            © 2026 Ecoprint Studio. Made slowly, with care.
+            © 2026 Arkaz Studio. Made slowly, with care.
           </p>
 
           <div className="flex flex-wrap items-center gap-5">
