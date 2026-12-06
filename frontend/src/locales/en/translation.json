@@ -1,0 +1,36 @@
+{
+  "navbar": {
+    "products": "Products",
+    "about": "About",
+    "process": "Process",
+    "journal": "Journal",
+    "login": "Log in",
+    "register": "Register",
+    "search": "Find your ecoprint products"
+  },
+  "home": {
+    "heroTitle": "Nature leaves an impression.",
+    "heroDescription": "Discover ecoprint pieces that bring the beauty of nature into your everyday life.",
+    "explore": "Explore the Collection",
+    "meetCraft": "Meet Our Craft"
+  },
+  "footer": {
+    "description": "A little closer to nature. Thoughtfully made botanical pieces for everyday living.",
+    "handcrafted": "Handcrafted in Tangerang, Indonesia.",
+    "explore": "EXPLORE",
+    "ourWorld": "OUR WORLD",
+    "help": "HERE TO HELP",
+    "allProducts": "All Products",
+    "wearCarry": "Wear & Carry",
+    "homeLiving": "Home & Living",
+    "giftCards": "Gift Cards",
+    "ourStory": "Our Story",
+    "process": "The Process",
+    "journal": "Journal",
+    "careGuide": "Care Guide",
+    "shipping": "Shipping & Returns",
+    "trackOrder": "Track Your Order",
+    "contact": "Contact Us",
+    "copyright": "© 2026 Arkaz Studio. Made slowly, with care."
+  }
+}

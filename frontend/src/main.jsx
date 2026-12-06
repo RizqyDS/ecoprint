@@ -5,6 +5,8 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import "./app.css";
 
+import "./config/i18n";
+
 ReactDOM.createRoot(
   document.getElementById("root")
 ).render(

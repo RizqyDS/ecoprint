@@ -1,0 +1,37 @@
+{
+  "navbar": {
+    "products": "Produk",
+    "about": "Tentang Kami",
+    "process": "Proses",
+    "journal": "Jurnal",
+    "login": "Masuk",
+    "register": "Daftar",
+    "search": "Cari produk ecoprint"
+  },
+  "home": {
+    "heroTitle": "Keindahan alam dalam setiap karya.",
+    "heroDescription": "Temukan produk ecoprint yang membawa keindahan alam ke dalam keseharianmu.",
+    "explore": "Jelajahi Koleksi",
+    "meetCraft": "Kenali Kerajinan Kami"
+  },
+  "footer": {
+    "description": "Lebih dekat dengan alam. Karya botanical yang dibuat dengan penuh perhatian untuk kehidupan sehari-hari.",
+    "handcrafted": "Dibuat dengan tangan di Tangerang, Indonesia.",
+    "explore": "JELAJAHI",
+    "ourWorld": "DUNIA KAMI",
+    "help": "BANTUAN",
+    "allProducts": "Semua Produk",
+    "wearCarry": "Busana & Aksesori",
+    "homeLiving": "Rumah & Interior",
+    "giftCards": "Kartu Hadiah",
+    "ourStory": "Cerita Kami",
+    "process": "Proses Pembuatan",
+    "journal": "Jurnal",
+    "careGuide": "Panduan Perawatan",
+    "shipping": "Pengiriman & Pengembalian",
+    "trackOrder": "Lacak Pesanan",
+    "contact": "Hubungi Kami",
+    "copyright": "© 2026 Arkaz Studio. Dibuat dengan penuh perhatian."
+  }
+}
+
