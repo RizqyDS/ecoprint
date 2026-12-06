@@ -6,16 +6,17 @@ const navigation = [
   { name: "About", path: "/story" },
   { name: "Process", path: "/process" },
   { name: "Journal", path: "/journal" },
-  
 ];
 
 export default function Navbar() {
   return (
-    <header className="bg-primary text-secondary border-b border-white/10">
+    <header className="sticky top-0 z-50 bg-primary text-secondary border-b border-white/10 shadow-sm">
       <div className="container mx-auto px-4 lg:px-8">
         <div className="min-h-19 flex items-center justify-between gap-6">
+
           {/* LOGO & NAVIGATION */}
           <div className="flex items-center gap-12 shrink-0">
+
             {/* LOGO */}
             <Link to="/" className="flex items-center">
               <h1 className="text-3xl font-semibold tracking-tight text-secondary">
@@ -24,7 +25,7 @@ export default function Navbar() {
               </h1>
             </Link>
 
-            {/* NAVIGATION */}
+            {/* DESKTOP NAVIGATION */}
             <nav className="hidden lg:flex items-center gap-7">
               {navigation.map((item, index) => (
                 <NavLink
@@ -32,7 +33,7 @@ export default function Navbar() {
                   to={item.path}
                   className={({ isActive }) =>
                     `text-sm whitespace-nowrap transition ${
-                      isActive 
+                      isActive
                         ? "text-secondary underline underline-offset-4 decoration-2 decoration-secondary"
                         : "text-secondary hover:text-background"
                     }`
@@ -61,6 +62,7 @@ export default function Navbar() {
 
           {/* USER ACTIONS */}
           <div className="flex items-center gap-4 lg:gap-6 shrink-0">
+
             {/* LOGIN */}
             <button
               type="button"
@@ -80,11 +82,10 @@ export default function Navbar() {
             {/* SHOPPING BAG */}
             <Link
               to="/checkout"
-              className="flex items-center gap-3 text-[#777873] hover:text-background transition"
+              className="flex items-center gap-3 text-secondary hover:text-background transition"
               aria-label="Shopping bag"
             >
               <FiShoppingBag size={20} />
-
               <span className="text-xs">(0)</span>
             </Link>
           </div>
@@ -92,6 +93,7 @@ export default function Navbar() {
 
         {/* MOBILE NAVIGATION */}
         <div className="md:hidden pb-4 space-y-4">
+
           {/* MOBILE SEARCH */}
           <div className="flex items-center gap-3 bg-[#eeede7] text-[#777873] px-4 py-3 rounded-sm">
             <FiSearch size={18} />
@@ -109,7 +111,13 @@ export default function Navbar() {
               <NavLink
                 key={`${item.name}-mobile-${index}`}
                 to={item.path}
-                className="text-xs text-secondary hover:text-background whitespace-nowrap"
+                className={({ isActive }) =>
+                  `text-xs whitespace-nowrap transition ${
+                    isActive
+                      ? "text-secondary underline underline-offset-4 decoration-secondary"
+                      : "text-secondary hover:text-background"
+                  }`
+                }
               >
                 {item.name}
               </NavLink>

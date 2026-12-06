@@ -1,11 +1,23 @@
+import { useState, useEffect } from "react";
 
-import { useState } from "react";
 import AdminSidebar from "./AdminSidebar";
 import AdminTopbar from "./AdminTopbar";
 
 export default function AdminLayout({ children }) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  // Ambil status sidebar yang tersimpan
+  const [isCollapsed, setIsCollapsed] = useState(() => {
+    return localStorage.getItem("adminSidebarCollapsed") === "true";
+  });
+
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+
+  // Simpan status sidebar setiap kali berubah
+  useEffect(() => {
+    localStorage.setItem(
+      "adminSidebarCollapsed",
+      String(isCollapsed)
+    );
+  }, [isCollapsed]);
 
   const toggleSidebar = () => {
     setIsCollapsed((prev) => !prev);
@@ -22,7 +34,6 @@ export default function AdminLayout({ children }) {
   return (
     <div className="min-h-screen flex bg-[#f2f3ec]">
 
-      {/* SIDEBAR */}
       <AdminSidebar
         isCollapsed={isCollapsed}
         isMobileOpen={isMobileOpen}
@@ -30,7 +41,6 @@ export default function AdminLayout({ children }) {
         onClose={closeMobileSidebar}
       />
 
-      {/* MAIN CONTENT */}
       <div className="flex-1 min-w-0">
 
         <AdminTopbar
