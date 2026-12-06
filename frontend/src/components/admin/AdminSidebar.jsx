@@ -92,7 +92,7 @@ export default function AdminSidebar({
 
           {!isCollapsed && (
             <h1 className="text-2xl font-primary whitespace-nowrap">
-              ecoprint
+              Arkaz Studio
             </h1>
           )}
 
