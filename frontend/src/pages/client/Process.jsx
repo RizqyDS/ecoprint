@@ -148,11 +148,11 @@ export default function Process() {
               {/* BREADCRUMB */}
               <motion.p
                 variants={fadeUp}
-                className="text-[10px] uppercase tracking-wider text-[#85877b] mb-6"
+                className="text-[11px] tracking-wider text-[#85877b] mb-6"
               >
                 <Link
                   to="/"
-                  className="hover:text-[#294637] transition-colors"
+                  className="hover:text-[#294637] hover:underline transition-colors"
                 >
                   Home
                 </Link>

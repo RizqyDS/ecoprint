@@ -109,15 +109,15 @@ export default function Products() {
             >
 
               {/* BREADCRUMB */}
-              <div className="text-[11px] text-[#858779] mb-7 flex flex-wrap items-center gap-2">
+              <div className="text-[12px] text-[#858779] mb-7 flex flex-wrap items-center gap-2">
 
-                <Link to="/" className="hover:text-secondary transition">
+                <Link to="/" className="hover:text-secondary hover:underline transition">
                   Home
                 </Link>
 
                 <span>/</span>
 
-                <p className="hover:text-secondary">
+                <p className="hover:text-secondary ">
                   Shop
                 </p>
 

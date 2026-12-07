@@ -90,11 +90,11 @@ export default function Story() {
             {/* BREADCRUMB */}
             <motion.p
               variants={fadeUp}
-              className="text-[10px] tracking-wider text-[#85877b] uppercase mb-7"
+              className="text-[11px] tracking-wider text-[#85877b] mb-7"
             >
               <Link
                 to="/"
-                className="hover:text-[#294637] transition-colors"
+                className="hover:text-[#294637] hover:underline transition-colors"
               >
                 Home
               </Link>
