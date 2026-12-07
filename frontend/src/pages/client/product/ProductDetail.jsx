@@ -6,8 +6,9 @@ import products from "../../../data/products";
 import rating from "../../../assets/icons/rating.svg";
 
 import { Link, useNavigate, useParams } from "react-router-dom";
-
 import { useState } from "react";
+
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 
 import {
   FiArrowUpRight,
@@ -51,6 +52,7 @@ const formatPrice = (price) => {
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const shouldReduceMotion = useReducedMotion();
 
   const product = products.find((item) => item.id === Number(id));
 
@@ -58,24 +60,10 @@ export default function ProductDetail() {
     productId: null,
     image: null,
   });
+
   const [isZoomOpen, setIsZoomOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
-
   const [openAccordion, setOpenAccordion] = useState("materials");
-
-  // PRODUCT IMAGES
-  const images = product
-    ? [
-        ...new Set(
-          [product.image, product.image2, product.image3].filter(Boolean),
-        ),
-      ]
-    : [];
-
-  const mainImage =
-    selectedImage.productId === product.id
-      ? selectedImage.image
-      : product.image;
 
   // PRODUCT NOT FOUND
   if (!product) {
@@ -106,9 +94,23 @@ export default function ProductDetail() {
     );
   }
 
+  // PRODUCT IMAGES
+  const images = [
+    ...new Set(
+      [product.image, product.image2, product.image3].filter(Boolean)
+    ),
+  ];
+
+  const mainImage =
+    selectedImage.productId === product.id
+      ? selectedImage.image
+      : product.image;
+
   // PRODUCT INFORMATION
   const category = categoryLabels[product.category] || product.category;
+
   const material = materialLabels[product.material] || product.material;
+
   const productType = product.productType
     ? product.productType.replaceAll("-", " ")
     : "";
@@ -178,6 +180,52 @@ export default function ProductDetail() {
     },
   ];
 
+  // ANIMATION SETTINGS
+  const fadeUp = {
+    hidden: {
+      opacity: 0,
+      y: 25,
+    },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        duration: 0.65,
+        ease: "easeOut",
+      },
+    },
+  };
+
+  const fadeLeft = {
+    hidden: {
+      opacity: 0,
+      x: -30,
+    },
+    visible: {
+      opacity: 1,
+      x: 0,
+      transition: {
+        duration: 0.7,
+        ease: "easeOut",
+      },
+    },
+  };
+
+  const fadeRight = {
+    hidden: {
+      opacity: 0,
+      x: 30,
+    },
+    visible: {
+      opacity: 1,
+      x: 0,
+      transition: {
+        duration: 0.7,
+        ease: "easeOut",
+      },
+    },
+  };
+
   return (
     <>
       <Topbar />
@@ -186,35 +234,63 @@ export default function ProductDetail() {
       {/* PRODUCT DETAIL */}
       <section className="bg-primary pt-8 pb-14">
         <div className="container mx-auto px-4 lg:px-8">
+
           {/* BREADCRUMB */}
-          <div className="text-[11px] text-[#858779] mb-7 flex flex-wrap items-center gap-2">
-            <Link to="/" className="hover:text-secondary">
+          <motion.div
+            variants={fadeUp}
+            initial={shouldReduceMotion ? false : "hidden"}
+            animate="visible"
+            className="text-[11px] text-[#858779] mb-7 flex flex-wrap items-center gap-2"
+          >
+            <Link to="/" className="hover:text-secondary transition">
               Home
             </Link>
 
             <span>/</span>
 
-            <Link to="/products" className="hover:text-secondary">
+            <Link to="/products" className="hover:text-secondary transition">
               Shop
             </Link>
 
             <span>/</span>
 
             <span>{product.name}</span>
-          </div>
+          </motion.div>
 
           {/* MAIN PRODUCT GRID */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10">
+
             {/* LEFT - PRODUCT GALLERY */}
-            <div>
+            <motion.div
+              variants={fadeLeft}
+              initial={shouldReduceMotion ? false : "hidden"}
+              animate="visible"
+            >
+
               {/* MAIN IMAGE */}
               <div className="relative bg-[#ebe7dc] overflow-hidden">
-                <img
-                  src={mainImage}
-                  alt={product.name}
-                  onClick={() => setIsZoomOpen(true)}
-                  className="w-full h-87.5 sm:h-120 lg:h-135 object-cover cursor-zoom-in"
-                />
+
+                <AnimatePresence mode="wait">
+                  <motion.img
+                    key={mainImage}
+                    src={mainImage}
+                    alt={product.name}
+                    onClick={() => setIsZoomOpen(true)}
+                    initial={
+                      shouldReduceMotion
+                        ? false
+                        : { opacity: 0, scale: 1.03 }
+                    }
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={
+                      shouldReduceMotion
+                        ? {}
+                        : { opacity: 0, scale: 0.98 }
+                    }
+                    transition={{ duration: 0.4 }}
+                    className="w-full h-87.5 sm:h-120 lg:h-135 object-cover cursor-zoom-in"
+                  />
+                </AnimatePresence>
 
                 {/* ONE OF A KIND LABEL */}
                 <div className="absolute top-4 left-4 bg-[#fffefa] px-4 py-2">
@@ -224,21 +300,23 @@ export default function ProductDetail() {
                 </div>
 
                 {/* ZOOM BUTTON */}
-                <button
+                <motion.button
                   type="button"
                   onClick={() => setIsZoomOpen(true)}
+                  whileHover={shouldReduceMotion ? {} : { scale: 1.08 }}
+                  whileTap={shouldReduceMotion ? {} : { scale: 0.95 }}
                   className="absolute bottom-4 right-4 bg-[#fffefa] p-3 text-secondary hover:bg-secondary hover:text-white transition"
                   aria-label="Zoom product image"
                 >
                   <FiMaximize2 size={18} />
-                </button>
+                </motion.button>
               </div>
 
               {/* THUMBNAILS */}
               <div className="grid grid-cols-3 gap-3 mt-3">
                 {images.map((image, index) => (
-                  <button
-                    key={index}
+                  <motion.button
+                    key={image}
                     type="button"
                     onClick={() =>
                       setSelectedImage({
@@ -246,6 +324,8 @@ export default function ProductDetail() {
                         image: image,
                       })
                     }
+                    whileHover={shouldReduceMotion ? {} : { y: -3 }}
+                    whileTap={shouldReduceMotion ? {} : { scale: 0.97 }}
                     className={`overflow-hidden border-2 transition ${
                       mainImage === image
                         ? "border-secondary"
@@ -257,13 +337,20 @@ export default function ProductDetail() {
                       alt={`${product.name} view ${index + 1}`}
                       className="w-full h-24 sm:h-28 lg:h-24 object-cover"
                     />
-                  </button>
+                  </motion.button>
                 ))}
               </div>
-            </div>
+            </motion.div>
 
             {/* RIGHT - PRODUCT INFORMATION */}
-            <div className="flex flex-col">
+            <motion.div
+              variants={fadeRight}
+              initial={shouldReduceMotion ? false : "hidden"}
+              animate="visible"
+              transition={{ delay: 0.1 }}
+              className="flex flex-col"
+            >
+
               {/* CATEGORY */}
               <p className="text-[10px] uppercase tracking-wider text-[#858779] mb-4">
                 {category} / {productType}
@@ -320,7 +407,9 @@ export default function ProductDetail() {
 
               {/* SIZE */}
               <div className="flex items-center justify-between mt-5">
-                <p className="text-[11px] text-[#526354]">Size: 90 × 90 cm</p>
+                <p className="text-[11px] text-[#526354]">
+                  Size: 90 × 90 cm
+                </p>
 
                 <button
                   type="button"
@@ -349,38 +438,51 @@ export default function ProductDetail() {
 
               {/* QUANTITY AND ORDER */}
               <div className="grid grid-cols-[auto_1fr] gap-2 mt-5">
+
                 {/* QUANTITY */}
                 <div className="flex items-center border border-[#deded3]">
-                  <button
+                  <motion.button
                     type="button"
                     onClick={decreaseQuantity}
                     disabled={quantity <= 1}
+                    whileTap={shouldReduceMotion ? {} : { scale: 0.9 }}
                     className="px-3 py-3 text-secondary hover:bg-[#ebe9df] disabled:opacity-40"
                     aria-label="Decrease quantity"
                   >
                     <FiMinus size={13} />
-                  </button>
+                  </motion.button>
 
                   <span className="min-w-8 text-center text-xs text-secondary">
                     {quantity}
                   </span>
 
-                  <button
+                  <motion.button
                     type="button"
                     onClick={increaseQuantity}
                     disabled={quantity >= product.stock}
+                    whileTap={shouldReduceMotion ? {} : { scale: 0.9 }}
                     className="px-3 py-3 text-secondary hover:bg-[#ebe9df] disabled:opacity-40"
                     aria-label="Increase quantity"
                   >
                     <FiPlus size={13} />
-                  </button>
+                  </motion.button>
                 </div>
 
                 {/* ORDER BUTTON */}
-                <button
+                <motion.button
                   type="button"
                   onClick={handleOrder}
                   disabled={product.stock <= 0}
+                  whileHover={
+                    shouldReduceMotion || product.stock <= 0
+                      ? {}
+                      : { scale: 1.02 }
+                  }
+                  whileTap={
+                    shouldReduceMotion || product.stock <= 0
+                      ? {}
+                      : { scale: 0.98 }
+                  }
                   className="flex items-center justify-center gap-3 bg-secondary text-white px-4 py-3 text-xs hover:bg-[#365b47] transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {product.stock > 0
@@ -388,7 +490,7 @@ export default function ProductDetail() {
                     : "Out of stock"}
 
                   {product.stock > 0 && <FiArrowUpRight size={16} />}
-                </button>
+                </motion.button>
               </div>
 
               {/* RESERVATION NOTE */}
@@ -400,36 +502,56 @@ export default function ProductDetail() {
 
               {/* SHIPPING INFORMATION */}
               <div className="space-y-3">
-                <div className="flex items-center gap-3 text-[#858779]">
-                  <FiTruck size={15} className="text-secondary" />
-                  <p className="text-[11px]">
-                    Ships in 2–3 business days · $6 standard delivery
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-3 text-[#858779]">
-                  <FiPackage size={15} className="text-secondary" />
-                  <p className="text-[11px]">Free shipping on orders $120+</p>
-                </div>
-
-                <div className="flex items-center gap-3 text-[#858779]">
-                  <FiFeather size={15} className="text-secondary" />
-                  <p className="text-[11px]">
-                    Plastic-free packaging. Ready for gifting.
-                  </p>
-                </div>
+                {[
+                  {
+                    icon: <FiTruck size={15} className="text-secondary" />,
+                    text: "Ships in 2–3 business days · $6 standard delivery",
+                  },
+                  {
+                    icon: <FiPackage size={15} className="text-secondary" />,
+                    text: "Free shipping on orders $120+",
+                  },
+                  {
+                    icon: <FiFeather size={15} className="text-secondary" />,
+                    text: "Plastic-free packaging. Ready for gifting.",
+                  },
+                ].map((item, index) => (
+                  <motion.div
+                    key={index}
+                    initial={
+                      shouldReduceMotion
+                        ? false
+                        : { opacity: 0, x: 15 }
+                    }
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{
+                      duration: 0.4,
+                      delay: 0.3 + index * 0.1,
+                    }}
+                    className="flex items-center gap-3 text-[#858779]"
+                  >
+                    {item.icon}
+                    <p className="text-[11px]">{item.text}</p>
+                  </motion.div>
+                ))}
               </div>
-            </div>
+            </motion.div>
           </div>
         </div>
       </section>
 
-      {/* PRODUCT STORY & ACCORDION*/}
-      <section className="bg-[#ebe6d8] py-16 lg:py-20">
+      {/* PRODUCT STORY & ACCORDION */}
+      <motion.section
+        className="bg-[#ebe6d8] py-16 lg:py-20"
+        initial={shouldReduceMotion ? false : "hidden"}
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.2 }}
+      >
         <div className="container mx-auto px-4 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20">
+
             {/* PRODUCT STORY */}
-            <div>
+            <motion.div variants={fadeLeft}>
               <p className="text-[10px] uppercase tracking-wider text-[#858779] mb-5">
                 Your own little piece of nature
               </p>
@@ -457,59 +579,100 @@ export default function ProductDetail() {
                   the beauty of a print made by nature, not a machine.
                 </p>
               </div>
-            </div>
+            </motion.div>
 
             {/* ACCORDION */}
-            <div className="border-t border-[#d8d2c3]">
+            <motion.div
+              variants={fadeRight}
+              className="border-t border-[#d8d2c3]"
+            >
               {accordionItems.map((item) => (
-                <div key={item.id} className="border-b border-[#d8d2c3] py-5">
+                <div
+                  key={item.id}
+                  className="border-b border-[#d8d2c3] py-5"
+                >
                   <button
                     type="button"
                     onClick={() => toggleAccordion(item.id)}
                     className="w-full flex items-center justify-between text-left"
                   >
-                    <span className="text-sm text-[#284333]">{item.title}</span>
+                    <span className="text-sm text-[#284333]">
+                      {item.title}
+                    </span>
 
-                    {openAccordion === item.id ? (
-                      <FiMinus size={15} />
-                    ) : (
-                      <FiPlus size={15} />
-                    )}
+                    <motion.span
+                      animate={{
+                        rotate: openAccordion === item.id ? 180 : 0,
+                      }}
+                      transition={{ duration: 0.25 }}
+                    >
+                      {openAccordion === item.id ? (
+                        <FiMinus size={15} />
+                      ) : (
+                        <FiPlus size={15} />
+                      )}
+                    </motion.span>
                   </button>
 
-                  {openAccordion === item.id && (
-                    <div className="text-xs text-[#858779] leading-6 mt-4">
-                      {item.content}
-                    </div>
-                  )}
+                  <AnimatePresence initial={false}>
+                    {openAccordion === item.id && (
+                      <motion.div
+                        initial={
+                          shouldReduceMotion
+                            ? false
+                            : { height: 0, opacity: 0 }
+                        }
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={
+                          shouldReduceMotion
+                            ? {}
+                            : { height: 0, opacity: 0 }
+                        }
+                        transition={{ duration: 0.3, ease: "easeInOut" }}
+                        className="overflow-hidden"
+                      >
+                        <div className="text-xs text-[#858779] leading-6 mt-4">
+                          {item.content}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               ))}
-            </div>
+            </motion.div>
           </div>
         </div>
-      </section>
+      </motion.section>
 
-      {/* ========================================
-          CUSTOMER REVIEW
-      ======================================== */}
-      <section className="bg-primary py-16 lg:py-20">
+      {/* CUSTOMER REVIEW */}
+      <motion.section
+        className="bg-primary py-16 lg:py-20"
+        initial={shouldReduceMotion ? false : "hidden"}
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.3 }}
+      >
         <div className="container mx-auto px-4 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-10 lg:gap-16 items-center">
+
             {/* RATING SUMMARY */}
-            <div>
-              <h2 className="text-5xl font-primary text-secondary">4.9 / 5</h2>
+            <motion.div variants={fadeLeft}>
+              <h2 className="text-5xl font-primary text-secondary">
+                4.9 / 5
+              </h2>
 
               <img src={rating} alt="Five star rating" className="w-20 mt-3" />
 
-              <p className="text-[11px] text-[#526354] mt-2">32 reviews</p>
+              <p className="text-[11px] text-[#526354] mt-2">
+                32 reviews
+              </p>
 
               <p className="text-[10px] text-[#858779] mt-4">
                 Thoughts from our community
               </p>
-            </div>
+            </motion.div>
 
             {/* FEATURED REVIEW */}
-            <div>
+            <motion.div variants={fadeRight}>
               <p className="text-[10px] text-[#858779] uppercase tracking-wider mb-4">
                 ★★★★★ &nbsp; Verified purchase
               </p>
@@ -523,87 +686,131 @@ export default function ProductDetail() {
               <p className="text-[10px] text-[#858779] mt-5">
                 Anna L. · October 12, 2026
               </p>
-            </div>
+            </motion.div>
           </div>
         </div>
-      </section>
+      </motion.section>
 
-      {/* ========================================
-          RELATED PRODUCTS
-      ======================================== */}
+      {/* RELATED PRODUCTS */}
       <section className="bg-primary py-16 lg:py-20">
         <div className="container mx-auto px-4 lg:px-8">
-          <div className="mb-8">
+
+          <motion.div
+            variants={fadeUp}
+            initial={shouldReduceMotion ? false : "hidden"}
+            whileInView="visible"
+            viewport={{ once: true }}
+            className="mb-8"
+          >
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-primary text-secondary">
               A few kindred pieces.
             </h2>
-          </div>
+          </motion.div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {relatedProducts.map((item) => (
-              <a href={`/products/${item.id}`} key={item.id} className="group">
-                {/* PRODUCT IMAGE */}
-                <div className="relative overflow-hidden bg-[#ebe7dc]">
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                    className="w-full h-75 sm:h-87.5 object-cover group-hover:scale-105 transition duration-500"
-                  />
+            {relatedProducts.map((item, index) => (
+              <motion.div
+                key={item.id}
+                initial={
+                  shouldReduceMotion
+                    ? false
+                    : { opacity: 0, y: 25 }
+                }
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{
+                  duration: 0.55,
+                  delay: shouldReduceMotion ? 0 : index * 0.12,
+                }}
+                className="group"
+              >
+                <a href={`/products/${item.id}`}>
 
-                  <div className="absolute top-3 right-3 bg-[#fffefa] w-8 h-8 rounded-full flex items-center justify-center text-secondary">
-                    <span className="text-base">♡</span>
+                  {/* PRODUCT IMAGE */}
+                  <div className="relative overflow-hidden bg-[#ebe7dc]">
+                    <motion.img
+                      src={item.image}
+                      alt={item.name}
+                      whileHover={
+                        shouldReduceMotion ? {} : { scale: 1.05 }
+                      }
+                      transition={{ duration: 0.6 }}
+                      className="w-full h-75 sm:h-87.5 object-cover"
+                    />
+
+                    <div className="absolute top-3 right-3 bg-[#fffefa] w-8 h-8 rounded-full flex items-center justify-center text-secondary">
+                      <span className="text-base">♡</span>
+                    </div>
                   </div>
-                </div>
 
-                {/* PRODUCT DETAILS */}
-                <div className="flex items-center justify-between gap-3 mt-4">
-                  <h3 className="font-primary text-lg text-secondary group-hover:underline">
-                    {item.name}
-                  </h3>
+                  {/* PRODUCT DETAILS */}
+                  <div className="flex items-center justify-between gap-3 mt-4">
+                    <h3 className="font-primary text-lg text-secondary group-hover:underline">
+                      {item.name}
+                    </h3>
 
-                  <p className="text-xs text-[#284333] whitespace-nowrap">
-                    {formatPrice(item.price)}
+                    <p className="text-xs text-[#284333] whitespace-nowrap">
+                      {formatPrice(item.price)}
+                    </p>
+                  </div>
+
+                  <p className="text-[10px] text-[#858779] mt-2 capitalize">
+                    {materialLabels[item.material] || item.material}
+                    {" · "}
+                    {categoryLabels[item.category] || item.category}
                   </p>
-                </div>
-
-                <p className="text-[10px] text-[#858779] mt-2 capitalize">
-                  {materialLabels[item.material] || item.material}
-                  {" · "}
-                  {categoryLabels[item.category] || item.category}
-                </p>
-              </a>
+                </a>
+              </motion.div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ========================================
-          IMAGE ZOOM / LIGHTBOX
-      ======================================== */}
-      {isZoomOpen && (
-        <div
-          className="fixed inset-0 z-100 bg-black/90 flex items-center justify-center p-5 sm:p-10"
-          onClick={() => setIsZoomOpen(false)}
-        >
-          {/* CLOSE BUTTON */}
-          <button
-            type="button"
+      {/* IMAGE ZOOM / LIGHTBOX */}
+      <AnimatePresence>
+        {isZoomOpen && (
+          <motion.div
+            className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center p-5 sm:p-10"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
             onClick={() => setIsZoomOpen(false)}
-            className="absolute top-5 right-6 text-white text-4xl hover:text-gray-300"
-            aria-label="Close image preview"
           >
-            &times;
-          </button>
+            {/* CLOSE BUTTON */}
+            <motion.button
+              type="button"
+              onClick={() => setIsZoomOpen(false)}
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="absolute top-5 right-6 text-white text-4xl hover:text-gray-300"
+              aria-label="Close image preview"
+            >
+              &times;
+            </motion.button>
 
-          {/* ZOOM IMAGE */}
-          <img
-            src={mainImage}
-            alt={product.name}
-            className="max-w-full max-h-[85vh] object-contain"
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
-      )}
+            {/* ZOOM IMAGE */}
+            <motion.img
+              src={mainImage}
+              alt={product.name}
+              initial={
+                shouldReduceMotion
+                  ? false
+                  : { opacity: 0, scale: 0.9 }
+              }
+              animate={{ opacity: 1, scale: 1 }}
+              exit={
+                shouldReduceMotion
+                  ? {}
+                  : { opacity: 0, scale: 0.95 }
+              }
+              transition={{ duration: 0.3 }}
+              className="max-w-full max-h-[85vh] object-contain"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <Footer />
     </>
