@@ -619,7 +619,7 @@ export default function AdminSales() {
 
             <p className="text-[10px] text-[#858779] mt-5 leading-relaxed">
               Studio pickup brings your local community a little closer.
-              Bandung studio · Free.
+              Tangerang studio · Free.
             </p>
 
           </div>

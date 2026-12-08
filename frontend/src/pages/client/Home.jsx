@@ -532,7 +532,7 @@ export default function Home() {
                 </h2>
 
                 <p className="text-sm md:text-base leading-7">
-                  We’re a small botanical studio in Bandung, Indonesia, finding
+                  We’re a small botanical studio in Tangerang, Indonesia, finding
                   beauty in what grows around us. What began with a handful of
                   leaves is now a practice of making less, more meaningfully.
                 </p>

@@ -98,7 +98,7 @@ export default function CheckoutForm({
             </div>
 
             <p className="text-xs text-gray-500 mt-2 ml-6">
-              Bandung studio · Free
+              Tangerang studio · Free
             </p>
           </label>
 

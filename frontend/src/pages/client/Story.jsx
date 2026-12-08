@@ -113,7 +113,7 @@ export default function Story() {
               variants={fadeUp}
               className="text-sm text-[#85877b] leading-7 max-w-md mt-7"
             >
-              We're a small botanical studio in Bandung, Indonesia, making
+              We're a small botanical studio in Tangerang, Indonesia, making
               everyday pieces with a little more meaning. Slowly, thoughtfully,
               and always in conversation with nature.
             </motion.p>
@@ -128,7 +128,7 @@ export default function Story() {
 
           {/* HERO IMAGE */}
           <motion.div
-            className="h-[350px] md:h-[480px] lg:h-[560px] overflow-hidden"
+            className="h-70 sm:h-95 lg:h-130 overflow-hidden"
             variants={imageReveal}
             initial="hidden"
             animate="visible"
@@ -176,7 +176,7 @@ export default function Story() {
             </motion.p>
 
             <motion.p variants={fadeUp}>
-              In our Bandung studio, that curiosity became a practice. We gather
+              In our Tangerang studio, that curiosity became a practice. We gather
               leaves from what grows around us, arrange them on natural fibres,
               and let their own pigments tell the story. No printed pattern, no
               two pieces the same.
@@ -196,7 +196,7 @@ export default function Story() {
           <div className="grid grid-cols-1 lg:grid-cols-2 items-center">
             {/* PROCESS IMAGE */}
             <motion.div
-              className="h-[320px] md:h-[430px] lg:h-[470px] overflow-hidden"
+              className="h-70 sm:h-95 lg:h-130   overflow-hidden"
               variants={imageReveal}
               initial="hidden"
               whileInView="visible"
@@ -346,7 +346,7 @@ export default function Story() {
 
             {/* CTA IMAGE */}
             <motion.div
-              className="h-[320px] md:h-[430px] lg:h-[470px] overflow-hidden"
+              className="h-70 sm:h-95 lg:h-130 overflow-hidden"
               variants={imageReveal}
               initial="hidden"
               whileInView="visible"

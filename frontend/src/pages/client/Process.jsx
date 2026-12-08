@@ -202,7 +202,7 @@ export default function Process() {
 
           {/* HERO IMAGE */}
           <motion.div
-            className="h-[280px] sm:h-[380px] lg:h-[520px] overflow-hidden"
+            className="h-70 sm:h-95 lg:h-130 overflow-hidden"
             variants={imageReveal}
             initial="hidden"
             animate="visible"
@@ -251,7 +251,7 @@ export default function Process() {
 
                 {/* STEP IMAGE */}
                 <motion.div
-                  className={`h-[260px] sm:h-[340px] lg:h-[300px] xl:h-[340px] overflow-hidden ${
+                  className={`h-70 sm:h-95 lg:h-130 overflow-hidden ${
                     step.imagePosition === "right"
                       ? "lg:order-2"
                       : "lg:order-1"
@@ -367,7 +367,7 @@ export default function Process() {
 
               {/* IMAGE */}
               <motion.div
-                className="h-[260px] sm:h-[340px] lg:h-[350px] overflow-hidden"
+                className="h-70 sm:h-95 lg:h-130 overflow-hidden"
                 variants={imageReveal}
                 initial="hidden"
                 whileInView="visible"
