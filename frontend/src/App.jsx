@@ -15,6 +15,7 @@ import AdminProducts from "./pages/admin/AdminProducts";
 import AdminOrder from "./pages/admin/AdminOrder";
 import AdminCustomers from "./pages/admin/AdminCustomers";
 import AdminSales from "./pages/admin/AdminSales";
+import Discounts from "./pages/admin/Discounts";
 
 function App() {
   return (
@@ -34,6 +35,7 @@ function App() {
       <Route path="/admin/orders" element={<AdminOrder />} />
       <Route path="/admin/customers" element={<AdminCustomers />} />
       <Route path="/admin/sales" element={<AdminSales />} />
+      <Route path="/admin/discounts" element={<Discounts />} />
     </Routes>
   );
 }

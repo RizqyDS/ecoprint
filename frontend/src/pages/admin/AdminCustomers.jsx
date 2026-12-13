@@ -1,224 +1,169 @@
-
 import { useMemo, useState } from "react";
 import {
-  FiUsers,
-  FiUserPlus,
-  FiRepeat,
-  FiMail,
+  FiTag,
+  FiPlus,
+  FiPercent,
+  FiDollarSign,
+  FiTruck,
   FiSearch,
-  FiDownload,
-  FiMapPin,
+  FiEdit2,
+  FiTrash2,
+  FiCalendar,
+  FiGift,
+  FiTrendingUp,
 } from "react-icons/fi";
 
 import AdminLayout from "../../components/admin/AdminLayout";
 
-// SAMPLE CUSTOMER DATA
-const customersData = [
+// SAMPLE DISCOUNT DATA
+const discountsData = [
   {
     id: 1,
-    name: "Sarah Anderson",
-    email: "sarah.anderson@email.com",
-    location: "Jakarta",
-    orders: 8,
-    totalSpent: 420,
-    lastOrder: "2026-12-01",
-    subscribed: true,
-    type: "returning",
+    code: "WELCOME10",
+    type: "percentage",
+    value: 10,
+    minPurchase: 0,
+    usageLimit: 100,
+    used: 24,
+    startDate: "2026-12-01",
+    endDate: "2026-12-31",
+    status: "active",
   },
   {
     id: 2,
-    name: "Emily Parker",
-    email: "emily.parker@email.com",
-    location: "Tangerang",
-    orders: 1,
-    totalSpent: 85,
-    lastOrder: "2026-12-02",
-    subscribed: true,
-    type: "new",
+    code: "BOTANICAL15",
+    type: "percentage",
+    value: 15,
+    minPurchase: 300,
+    usageLimit: 50,
+    used: 18,
+    startDate: "2026-12-01",
+    endDate: "2026-12-25",
+    status: "active",
   },
   {
     id: 3,
-    name: "Olivia Martin",
-    email: "olivia.martin@email.com",
-    location: "Surabaya",
-    orders: 5,
-    totalSpent: 275,
-    lastOrder: "2026-11-28",
-    subscribed: true,
-    type: "returning",
+    code: "FREESHIP",
+    type: "free_shipping",
+    value: 0,
+    minPurchase: 200,
+    usageLimit: 100,
+    used: 45,
+    startDate: "2026-12-10",
+    endDate: "2026-12-31",
+    status: "active",
   },
   {
     id: 4,
-    name: "Sophia Williams",
-    email: "sophia.w@email.com",
-    location: "Jakarta",
-    orders: 1,
-    totalSpent: 42,
-    lastOrder: "2026-12-03",
-    subscribed: false,
-    type: "new",
+    code: "NEWYEAR20",
+    type: "percentage",
+    value: 20,
+    minPurchase: 500,
+    usageLimit: 100,
+    used: 0,
+    startDate: "2026-12-20",
+    endDate: "2027-01-05",
+    status: "scheduled",
   },
   {
     id: 5,
-    name: "Isabella Brown",
-    email: "isabella.b@email.com",
-    location: "Yogyakarta",
-    orders: 4,
-    totalSpent: 310,
-    lastOrder: "2026-11-25",
-    subscribed: true,
-    type: "returning",
+    code: "GIFT50",
+    type: "fixed",
+    value: 50,
+    minPurchase: 250,
+    usageLimit: 75,
+    used: 0,
+    startDate: "2026-12-22",
+    endDate: "2027-01-10",
+    status: "scheduled",
   },
   {
     id: 6,
-    name: "Charlotte Davis",
-    email: "charlotte.d@email.com",
-    location: "Tangerang",
-    orders: 2,
-    totalSpent: 126,
-    lastOrder: "2026-11-30",
-    subscribed: false,
-    type: "returning",
+    code: "SUMMER10",
+    type: "percentage",
+    value: 10,
+    minPurchase: 100,
+    usageLimit: 100,
+    used: 67,
+    startDate: "2026-10-01",
+    endDate: "2026-10-31",
+    status: "expired",
   },
   {
     id: 7,
-    name: "Amelia Wilson",
-    email: "amelia.w@email.com",
-    location: "Jakarta",
-    orders: 1,
-    totalSpent: 51,
-    lastOrder: "2026-12-01",
-    subscribed: true,
-    type: "new",
+    code: "ARKAZ25",
+    type: "percentage",
+    value: 25,
+    minPurchase: 500,
+    usageLimit: 50,
+    used: 50,
+    startDate: "2026-09-01",
+    endDate: "2026-09-30",
+    status: "expired",
   },
 ];
 
-export default function AdminCustomers() {
-  const [customers] = useState(customersData);
+const emptyForm = {
+  code: "",
+  type: "percentage",
+  value: "",
+  minPurchase: 0,
+  usageLimit: 100,
+  startDate: "",
+  endDate: "",
+  status: "active",
+};
+
+export default function Discounts() {
+  const [discounts, setDiscounts] = useState(discountsData);
 
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("all");
-  const [locationFilter, setLocationFilter] = useState("all");
-  const [subscriptionFilter, setSubscriptionFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingDiscount, setEditingDiscount] = useState(null);
+  const [formData, setFormData] = useState(emptyForm);
 
   // STATISTICS
-  const totalCustomers = customers.length;
+  const totalDiscounts = discounts.length;
 
-  const newCustomers = customers.filter(
-    (customer) => customer.type === "new"
+  const activeDiscounts = discounts.filter(
+    (discount) => discount.status === "active"
   ).length;
 
-  const returningCustomers = customers.filter(
-    (customer) => customer.type === "returning"
+  const scheduledDiscounts = discounts.filter(
+    (discount) => discount.status === "scheduled"
   ).length;
 
-  const returningPercentage =
-    totalCustomers > 0
-      ? Math.round((returningCustomers / totalCustomers) * 100)
-      : 0;
+  const totalRedemptions = discounts.reduce(
+    (total, discount) => total + discount.used,
+    0
+  );
 
-  const subscribers = customers.filter(
-    (customer) => customer.subscribed
-  ).length;
-
-  // FILTER CUSTOMERS
-  const filteredCustomers = useMemo(() => {
-    return customers.filter((customer) => {
+  // FILTER DISCOUNTS
+  const filteredDiscounts = useMemo(() => {
+    return discounts.filter((discount) => {
       const searchValue = search.toLowerCase();
 
-      const matchSearch =
-        customer.name.toLowerCase().includes(searchValue) ||
-        customer.email.toLowerCase().includes(searchValue) ||
-        customer.location.toLowerCase().includes(searchValue);
+      const matchSearch = discount.code
+        .toLowerCase()
+        .includes(searchValue);
 
       const matchTab =
-        activeTab === "all" || customer.type === activeTab;
+        activeTab === "all" || discount.status === activeTab;
 
-      const matchLocation =
-        locationFilter === "all" ||
-        customer.location === locationFilter;
+      const matchType =
+        typeFilter === "all" || discount.type === typeFilter;
 
-      const matchSubscription =
-        subscriptionFilter === "all" ||
-        (subscriptionFilter === "subscribed" && customer.subscribed) ||
-        (subscriptionFilter === "unsubscribed" && !customer.subscribed);
-
-      return (
-        matchSearch &&
-        matchTab &&
-        matchLocation &&
-        matchSubscription
-      );
+      return matchSearch && matchTab && matchType;
     });
-  }, [
-    customers,
-    search,
-    activeTab,
-    locationFilter,
-    subscriptionFilter,
-  ]);
+  }, [discounts, search, activeTab, typeFilter]);
 
-  // TOP LOCATIONS
-  const locationSummary = useMemo(() => {
-    const summary = {};
-
-    customers.forEach((customer) => {
-      summary[customer.location] =
-        (summary[customer.location] || 0) + 1;
-    });
-
-    return Object.entries(summary)
-      .map(([location, count]) => ({ location, count }))
-      .sort((a, b) => b.count - a.count);
-  }, [customers]);
-
-  // EXPORT CSV
-  const exportCustomers = () => {
-    const headers = [
-      "Name",
-      "Email",
-      "Location",
-      "Orders",
-      "Total Spent",
-      "Last Order",
-      "Email Subscription",
-    ];
-
-    const rows = filteredCustomers.map((customer) => [
-      customer.name,
-      customer.email,
-      customer.location,
-      customer.orders,
-      customer.totalSpent,
-      customer.lastOrder,
-      customer.subscribed ? "Subscribed" : "Not subscribed",
-    ]);
-
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row
-          .map((value) =>
-            `"${String(value ?? "").replace(/"/g, '""')}"`
-          )
-          .join(",")
-      )
-      .join("\n");
-
-    const blob = new Blob(["\uFEFF" + csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "arkaz-customers.csv";
-    link.click();
-
-    URL.revokeObjectURL(url);
-  };
-
+  // FORMAT DATE
   const formatDate = (date) => {
+    if (!date) return "-";
+
     return new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", {
       day: "2-digit",
       month: "short",
@@ -226,12 +171,157 @@ export default function AdminCustomers() {
     });
   };
 
+  // FORMAT CURRENCY
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: "USD",
       maximumFractionDigits: 0,
     }).format(amount);
+  };
+
+  // DISCOUNT LABEL
+  const getDiscountLabel = (discount) => {
+    if (discount.type === "percentage") {
+      return `${discount.value}% OFF`;
+    }
+
+    if (discount.type === "fixed") {
+      return `${formatCurrency(discount.value)} OFF`;
+    }
+
+    return "Free Shipping";
+  };
+
+  // OPEN CREATE MODAL
+  const handleCreate = () => {
+    setEditingDiscount(null);
+    setFormData(emptyForm);
+    setIsModalOpen(true);
+  };
+
+  // OPEN EDIT MODAL
+  const handleEdit = (discount) => {
+    setEditingDiscount(discount);
+
+    setFormData({
+      ...discount,
+      value:
+        discount.type === "free_shipping" ? "" : discount.value,
+    });
+
+    setIsModalOpen(true);
+  };
+
+  // CLOSE MODAL
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setEditingDiscount(null);
+    setFormData(emptyForm);
+  };
+
+  // FORM INPUT
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  // SAVE DISCOUNT
+  const handleSubmit = (e) => {
+    e.preventDefault();
+
+    const normalizedCode = formData.code.trim().toUpperCase();
+
+    if (!normalizedCode) {
+      alert("Please enter a discount code.");
+      return;
+    }
+
+    const duplicateCode = discounts.some(
+      (discount) =>
+        discount.code.toLowerCase() === normalizedCode.toLowerCase() &&
+        discount.id !== editingDiscount?.id
+    );
+
+    if (duplicateCode) {
+      alert("This discount code already exists.");
+      return;
+    }
+
+    if (
+      formData.type !== "free_shipping" &&
+      Number(formData.value) <= 0
+    ) {
+      alert("Please enter a valid discount value.");
+      return;
+    }
+
+    if (
+      formData.type === "percentage" &&
+      Number(formData.value) > 100
+    ) {
+      alert("Percentage discount cannot exceed 100%.");
+      return;
+    }
+
+    if (
+      !formData.startDate ||
+      !formData.endDate ||
+      formData.endDate < formData.startDate
+    ) {
+      alert("Please enter a valid discount period.");
+      return;
+    }
+
+    const discountData = {
+      ...formData,
+      code: normalizedCode,
+      value:
+        formData.type === "free_shipping"
+          ? 0
+          : Number(formData.value),
+      minPurchase: Number(formData.minPurchase) || 0,
+      usageLimit: Number(formData.usageLimit) || 0,
+      used: editingDiscount?.used || 0,
+    };
+
+    if (editingDiscount) {
+      setDiscounts((previous) =>
+        previous.map((discount) =>
+          discount.id === editingDiscount.id
+            ? { ...discountData, id: editingDiscount.id }
+            : discount
+        )
+      );
+    } else {
+      setDiscounts((previous) => [
+        {
+          ...discountData,
+          id: Date.now(),
+          used: 0,
+        },
+        ...previous,
+      ]);
+    }
+
+    handleCloseModal();
+  };
+
+  // DELETE DISCOUNT
+  const handleDelete = (id) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this discount?"
+    );
+
+    if (!confirmed) return;
+
+    setDiscounts((previous) =>
+      previous.filter((discount) => discount.id !== id)
+    );
   };
 
   return (
@@ -242,21 +332,21 @@ export default function AdminCustomers() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-4xl font-primary text-[#284333]">
-              Customers
+              Discounts
             </h1>
 
             <p className="text-sm text-[#858779] mt-2">
-              Get to know the people behind every thoughtful purchase.
+              Create and manage promotions for your customers.
             </p>
           </div>
 
           <button
             type="button"
-            onClick={exportCustomers}
+            onClick={handleCreate}
             className="flex items-center justify-center gap-2 bg-[#284d3b] text-white px-5 py-3 rounded text-sm hover:bg-[#365b47] transition"
           >
-            <FiDownload size={16} />
-            Export customers
+            <FiPlus size={16} />
+            Create discount
           </button>
         </div>
 
@@ -265,28 +355,28 @@ export default function AdminCustomers() {
 
           {[
             {
-              label: "Total customers",
-              value: totalCustomers,
-              note: "All registered customers",
-              icon: FiUsers,
+              label: "Total discounts",
+              value: totalDiscounts,
+              note: "All promotional campaigns",
+              icon: FiTag,
             },
             {
-              label: "New customers",
-              value: newCustomers,
-              note: "New customer records",
-              icon: FiUserPlus,
+              label: "Active discounts",
+              value: activeDiscounts,
+              note: "Currently available",
+              icon: FiGift,
             },
             {
-              label: "Returning customers",
-              value: `${returningPercentage}%`,
-              note: `${returningCustomers} returning customers`,
-              icon: FiRepeat,
+              label: "Scheduled discounts",
+              value: scheduledDiscounts,
+              note: "Promotions coming soon",
+              icon: FiCalendar,
             },
             {
-              label: "Email subscribers",
-              value: subscribers,
-              note: "Customers subscribed to email",
-              icon: FiMail,
+              label: "Total redemptions",
+              value: totalRedemptions,
+              note: "Total codes redeemed",
+              icon: FiTrendingUp,
             },
           ].map((item) => {
             const Icon = item.icon;
@@ -317,7 +407,7 @@ export default function AdminCustomers() {
 
         </div>
 
-        {/* CUSTOMER TABLE */}
+        {/* DISCOUNT TABLE */}
         <div className="bg-[#fffefa] border border-[#deded3] rounded overflow-hidden">
 
           {/* TABS */}
@@ -325,9 +415,28 @@ export default function AdminCustomers() {
             <div className="flex gap-6 border-b border-[#deded3] text-sm overflow-x-auto">
 
               {[
-                { label: "All customers", value: "all", count: totalCustomers },
-                { label: "New", value: "new", count: newCustomers },
-                { label: "Returning", value: "returning", count: returningCustomers },
+                {
+                  label: "All discounts",
+                  value: "all",
+                  count: totalDiscounts,
+                },
+                {
+                  label: "Active",
+                  value: "active",
+                  count: activeDiscounts,
+                },
+                {
+                  label: "Scheduled",
+                  value: "scheduled",
+                  count: scheduledDiscounts,
+                },
+                {
+                  label: "Expired",
+                  value: "expired",
+                  count: discounts.filter(
+                    (discount) => discount.status === "expired"
+                  ).length,
+                },
               ].map((tab) => (
                 <button
                   key={tab.value}
@@ -356,7 +465,7 @@ export default function AdminCustomers() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search name, email, location..."
+                placeholder="Search discount code..."
                 className="bg-transparent text-sm outline-none w-full"
               />
             </div>
@@ -364,26 +473,14 @@ export default function AdminCustomers() {
             <div className="flex flex-wrap gap-2">
 
               <select
-                value={locationFilter}
-                onChange={(e) => setLocationFilter(e.target.value)}
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
                 className="border border-[#deded3] rounded px-3 py-2 text-sm bg-white outline-none"
               >
-                <option value="all">All locations</option>
-                {locationSummary.map((item) => (
-                  <option key={item.location} value={item.location}>
-                    {item.location}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={subscriptionFilter}
-                onChange={(e) => setSubscriptionFilter(e.target.value)}
-                className="border border-[#deded3] rounded px-3 py-2 text-sm bg-white outline-none"
-              >
-                <option value="all">All email status</option>
-                <option value="subscribed">Subscribed</option>
-                <option value="unsubscribed">Not subscribed</option>
+                <option value="all">All discount types</option>
+                <option value="percentage">Percentage</option>
+                <option value="fixed">Fixed amount</option>
+                <option value="free_shipping">Free shipping</option>
               </select>
 
             </div>
@@ -395,78 +492,140 @@ export default function AdminCustomers() {
 
               <thead className="bg-[#f0f1e9] text-[#858779] text-xs">
                 <tr>
-                  <th className="px-5 py-4">Customer</th>
-                  <th className="px-5 py-4">Location</th>
-                  <th className="px-5 py-4">Orders</th>
-                  <th className="px-5 py-4">Total spent</th>
-                  <th className="px-5 py-4">Last order</th>
-                  <th className="px-5 py-4">Email status</th>
+                  <th className="px-5 py-4">Discount code</th>
+                  <th className="px-5 py-4">Discount value</th>
+                  <th className="px-5 py-4">Minimum purchase</th>
+                  <th className="px-5 py-4">Usage</th>
+                  <th className="px-5 py-4">Valid period</th>
+                  <th className="px-5 py-4">Status</th>
+                  <th className="px-5 py-4 text-right">Actions</th>
                 </tr>
               </thead>
 
               <tbody>
-                {filteredCustomers.map((customer) => (
+                {filteredDiscounts.map((discount) => (
                   <tr
-                    key={customer.id}
+                    key={discount.id}
                     className="border-b border-[#deded3] hover:bg-[#faf9f4] transition"
                   >
+                    {/* DISCOUNT CODE */}
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-[#e8eddf] flex items-center justify-center text-[#426653] font-semibold">
-                          {customer.name.charAt(0)}
+                        <div className="w-10 h-10 rounded bg-[#e8eddf] flex items-center justify-center text-[#426653]">
+                          {discount.type === "percentage" && (
+                            <FiPercent size={18} />
+                          )}
+
+                          {discount.type === "fixed" && (
+                            <FiDollarSign size={18} />
+                          )}
+
+                          {discount.type === "free_shipping" && (
+                            <FiTruck size={18} />
+                          )}
                         </div>
 
                         <div>
                           <p className="font-medium text-[#284333]">
-                            {customer.name}
+                            {discount.code}
                           </p>
+
                           <p className="text-xs text-[#858779] mt-1">
-                            {customer.email}
+                            ID: #{discount.id}
                           </p>
                         </div>
                       </div>
                     </td>
 
-                    <td className="px-5 py-4 text-[#526354]">
-                      <span className="flex items-center gap-2">
-                        <FiMapPin size={14} />
-                        {customer.location}
-                      </span>
-                    </td>
-
-                    <td className="px-5 py-4 text-[#526354]">
-                      {customer.orders}
-                    </td>
-
+                    {/* DISCOUNT VALUE */}
                     <td className="px-5 py-4 text-[#284333] font-medium">
-                      {formatCurrency(customer.totalSpent)}
+                      {getDiscountLabel(discount)}
                     </td>
 
+                    {/* MINIMUM PURCHASE */}
                     <td className="px-5 py-4 text-[#526354]">
-                      {formatDate(customer.lastOrder)}
+                      {discount.minPurchase > 0
+                        ? formatCurrency(discount.minPurchase)
+                        : "No minimum"}
                     </td>
 
+                    {/* USAGE */}
+                    <td className="px-5 py-4">
+                      <p className="text-[#526354]">
+                        {discount.used} / {discount.usageLimit || "∞"}
+                      </p>
+
+                      {discount.usageLimit > 0 && (
+                        <div className="w-24 h-1.5 bg-[#edf0e7] rounded-full overflow-hidden mt-2">
+                          <div
+                            className="h-full bg-[#426653] rounded-full"
+                            style={{
+                              width: `${Math.min(
+                                (discount.used / discount.usageLimit) * 100,
+                                100
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                      )}
+                    </td>
+
+                    {/* VALID PERIOD */}
+                    <td className="px-5 py-4 text-[#526354]">
+                      <p>{formatDate(discount.startDate)}</p>
+
+                      <p className="text-xs text-[#858779] mt-1">
+                        Until {formatDate(discount.endDate)}
+                      </p>
+                    </td>
+
+                    {/* STATUS */}
                     <td className="px-5 py-4">
                       <span
-                        className={`px-2 py-1 rounded text-xs ${
-                          customer.subscribed
+                        className={`px-2 py-1 rounded text-xs capitalize ${
+                          discount.status === "active"
                             ? "bg-[#e8eddf] text-[#426653]"
+                            : discount.status === "scheduled"
+                            ? "bg-[#edf0e7] text-[#526354]"
                             : "bg-gray-100 text-gray-500"
                         }`}
                       >
-                        {customer.subscribed ? "Subscribed" : "Not subscribed"}
+                        {discount.status}
                       </span>
+                    </td>
+
+                    {/* ACTIONS */}
+                    <td className="px-5 py-4">
+                      <div className="flex justify-end items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(discount)}
+                          title="Edit discount"
+                          className="p-2 text-[#526354] hover:bg-[#e8eddf] rounded transition"
+                        >
+                          <FiEdit2 size={15} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(discount.id)}
+                          title="Delete discount"
+                          className="p-2 text-[#858779] hover:bg-red-50 hover:text-red-600 rounded transition"
+                        >
+                          <FiTrash2 size={15} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
 
-                {filteredCustomers.length === 0 && (
+                {filteredDiscounts.length === 0 && (
                   <tr>
                     <td
-                      colSpan="6"
+                      colSpan="7"
                       className="text-center py-12 text-[#858779]"
                     >
-                      No customers found.
+                      No discounts found.
                     </td>
                   </tr>
                 )}
@@ -474,86 +633,314 @@ export default function AdminCustomers() {
             </table>
           </div>
 
+          {/* TABLE FOOTER */}
           <div className="px-5 py-4 text-xs text-[#858779]">
-            Showing {filteredCustomers.length} of {totalCustomers} customers
+            Showing {filteredDiscounts.length} of {totalDiscounts} discounts
           </div>
         </div>
 
-        {/* CUSTOMER INSIGHTS */}
+        {/* DISCOUNT INSIGHTS */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
 
-          {/* CUSTOMER SPOTLIGHT */}
+          {/* MOST USED DISCOUNTS */}
           <div className="bg-[#fffefa] border border-[#deded3] rounded p-5">
             <h2 className="font-semibold text-[#284333] mb-5">
-              Customer spotlight
+              Most used discounts
             </h2>
 
-            {customers
-              .filter((customer) => customer.orders > 1)
-              .sort((a, b) => b.totalSpent - a.totalSpent)
+            {discounts
+              .filter((discount) => discount.used > 0)
+              .sort((a, b) => b.used - a.used)
               .slice(0, 3)
-              .map((customer) => (
+              .map((discount) => (
                 <div
-                  key={customer.id}
+                  key={discount.id}
                   className="flex items-center justify-between gap-3 mb-5 last:mb-0"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-[#e8eddf] flex items-center justify-center text-[#426653] font-semibold">
-                      {customer.name.charAt(0)}
+                    <div className="w-9 h-9 rounded bg-[#e8eddf] flex items-center justify-center text-[#426653]">
+                      <FiTag size={16} />
                     </div>
 
                     <div>
                       <p className="text-sm font-medium text-[#284333]">
-                        {customer.name}
+                        {discount.code}
                       </p>
+
                       <p className="text-xs text-[#858779]">
-                        {customer.orders} orders
+                        {getDiscountLabel(discount)}
                       </p>
                     </div>
                   </div>
 
                   <p className="text-sm font-medium text-[#284333]">
-                    {formatCurrency(customer.totalSpent)}
+                    {discount.used} uses
                   </p>
                 </div>
               ))}
           </div>
 
-          {/* TOP LOCATIONS */}
+          {/* DISCOUNT TYPE SUMMARY */}
           <div className="bg-[#fffefa] border border-[#deded3] rounded p-5">
             <h2 className="font-semibold text-[#284333] mb-5">
-              Top customer locations
+              Discount type overview
             </h2>
 
-            {locationSummary.map((item) => (
-              <div key={item.location} className="mb-5 last:mb-0">
-                <div className="flex justify-between text-sm mb-2">
-                  <span className="text-[#526354]">
-                    {item.location}
-                  </span>
+            {[
+              {
+                label: "Percentage discount",
+                type: "percentage",
+              },
+              {
+                label: "Fixed amount",
+                type: "fixed",
+              },
+              {
+                label: "Free shipping",
+                type: "free_shipping",
+              },
+            ].map((item) => {
+              const count = discounts.filter(
+                (discount) => discount.type === item.type
+              ).length;
 
-                  <span className="text-[#284333] font-medium">
-                    {item.count} customers
-                  </span>
-                </div>
+              return (
+                <div key={item.type} className="mb-5 last:mb-0">
+                  <div className="flex justify-between text-sm mb-2">
+                    <span className="text-[#526354]">
+                      {item.label}
+                    </span>
 
-                <div className="w-full h-2 bg-[#edf0e7] rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-[#426653] rounded-full"
-                    style={{
-                      width: `${
-                        totalCustomers > 0
-                          ? (item.count / totalCustomers) * 100
-                          : 0
-                      }%`,
-                    }}
-                  />
+                    <span className="text-[#284333] font-medium">
+                      {count} discounts
+                    </span>
+                  </div>
+
+                  <div className="w-full h-2 bg-[#edf0e7] rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-[#426653] rounded-full"
+                      style={{
+                        width: `${
+                          totalDiscounts > 0
+                            ? (count / totalDiscounts) * 100
+                            : 0
+                        }%`,
+                      }}
+                    />
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
         </div>
+
+        {/* CREATE / EDIT MODAL */}
+        {isModalOpen && (
+          <div
+            className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) {
+                handleCloseModal();
+              }
+            }}
+          >
+            <div className="bg-[#fffefa] border border-[#deded3] rounded w-full max-w-xl max-h-[90vh] overflow-y-auto">
+
+              {/* MODAL HEADER */}
+              <div className="flex items-center justify-between p-5 border-b border-[#deded3]">
+                <div>
+                  <h2 className="text-xl font-primary text-[#284333]">
+                    {editingDiscount ? "Edit discount" : "Create discount"}
+                  </h2>
+
+                  <p className="text-xs text-[#858779] mt-1">
+                    Set up your promotional campaign.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCloseModal}
+                  className="text-[#858779] hover:text-[#284333] text-xl"
+                >
+                  &times;
+                </button>
+              </div>
+
+              {/* MODAL FORM */}
+              <form onSubmit={handleSubmit} className="p-5 space-y-5">
+
+                {/* CODE */}
+                <div>
+                  <label className="block text-sm text-[#526354] mb-2">
+                    Discount code
+                  </label>
+
+                  <input
+                    type="text"
+                    name="code"
+                    value={formData.code}
+                    onChange={handleChange}
+                    placeholder="e.g. WELCOME10"
+                    required
+                    className="w-full border border-[#deded3] rounded px-3 py-3 text-sm uppercase outline-none focus:border-[#426653]"
+                  />
+                </div>
+
+                {/* TYPE */}
+                <div>
+                  <label className="block text-sm text-[#526354] mb-2">
+                    Discount type
+                  </label>
+
+                  <select
+                    name="type"
+                    value={formData.type}
+                    onChange={handleChange}
+                    className="w-full border border-[#deded3] rounded px-3 py-3 text-sm bg-white outline-none focus:border-[#426653]"
+                  >
+                    <option value="percentage">Percentage discount (%)</option>
+                    <option value="fixed">Fixed amount ($)</option>
+                    <option value="free_shipping">Free shipping</option>
+                  </select>
+                </div>
+
+                {/* VALUE */}
+                {formData.type !== "free_shipping" && (
+                  <div>
+                    <label className="block text-sm text-[#526354] mb-2">
+                      Discount value
+                    </label>
+
+                    <input
+                      type="number"
+                      name="value"
+                      value={formData.value}
+                      onChange={handleChange}
+                      min="1"
+                      max={
+                        formData.type === "percentage"
+                          ? 100
+                          : undefined
+                      }
+                      required
+                      placeholder="Enter discount value"
+                      className="w-full border border-[#deded3] rounded px-3 py-3 text-sm outline-none focus:border-[#426653]"
+                    />
+                  </div>
+                )}
+
+                {/* MINIMUM PURCHASE */}
+                <div>
+                  <label className="block text-sm text-[#526354] mb-2">
+                    Minimum purchase ($)
+                  </label>
+
+                  <input
+                    type="number"
+                    name="minPurchase"
+                    value={formData.minPurchase}
+                    onChange={handleChange}
+                    min="0"
+                    className="w-full border border-[#deded3] rounded px-3 py-3 text-sm outline-none focus:border-[#426653]"
+                  />
+                </div>
+
+                {/* USAGE LIMIT */}
+                <div>
+                  <label className="block text-sm text-[#526354] mb-2">
+                    Usage limit
+                  </label>
+
+                  <input
+                    type="number"
+                    name="usageLimit"
+                    value={formData.usageLimit}
+                    onChange={handleChange}
+                    min="0"
+                    className="w-full border border-[#deded3] rounded px-3 py-3 text-sm outline-none focus:border-[#426653]"
+                  />
+
+                  <p className="text-xs text-[#858779] mt-1">
+                    Enter 0 for unlimited usage.
+                  </p>
+                </div>
+
+                {/* DATE */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm text-[#526354] mb-2">
+                      Start date
+                    </label>
+
+                    <input
+                      type="date"
+                      name="startDate"
+                      value={formData.startDate}
+                      onChange={handleChange}
+                      required
+                      className="w-full border border-[#deded3] rounded px-3 py-3 text-sm outline-none focus:border-[#426653]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm text-[#526354] mb-2">
+                      End date
+                    </label>
+
+                    <input
+                      type="date"
+                      name="endDate"
+                      value={formData.endDate}
+                      onChange={handleChange}
+                      min={formData.startDate || undefined}
+                      required
+                      className="w-full border border-[#deded3] rounded px-3 py-3 text-sm outline-none focus:border-[#426653]"
+                    />
+                  </div>
+                </div>
+
+                {/* STATUS */}
+                <div>
+                  <label className="block text-sm text-[#526354] mb-2">
+                    Status
+                  </label>
+
+                  <select
+                    name="status"
+                    value={formData.status}
+                    onChange={handleChange}
+                    className="w-full border border-[#deded3] rounded px-3 py-3 text-sm bg-white outline-none focus:border-[#426653]"
+                  >
+                    <option value="active">Active</option>
+                    <option value="scheduled">Scheduled</option>
+                    <option value="expired">Expired</option>
+                  </select>
+                </div>
+
+                {/* ACTIONS */}
+                <div className="flex justify-end gap-3 pt-4 border-t border-[#deded3]">
+                  <button
+                    type="button"
+                    onClick={handleCloseModal}
+                    className="px-5 py-2.5 text-sm text-[#526354] border border-[#deded3] rounded hover:bg-[#f6f5ef] transition"
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 text-sm text-white bg-[#284d3b] rounded hover:bg-[#365b47] transition"
+                  >
+                    {editingDiscount ? "Save changes" : "Create discount"}
+                  </button>
+                </div>
+
+              </form>
+            </div>
+          </div>
+        )}
 
       </div>
     </AdminLayout>
