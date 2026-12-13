@@ -1,4 +1,9 @@
+
 import { Routes, Route } from "react-router-dom";
+
+// Authentication
+import { AuthProvider } from "./context/AuthContext.jsx";
+import ProtectedRoute from "./components/auth/ProtectedRoute";
 
 // Client Pages
 import Home from "./pages/client/Home";
@@ -17,26 +22,55 @@ import AdminCustomers from "./pages/admin/AdminCustomers";
 import AdminSales from "./pages/admin/AdminSales";
 import Discounts from "./pages/admin/Discounts";
 
+// Login Page
+import Login from "./pages/auth/Login";
+
 function App() {
   return (
-    <Routes>
-      {/* Client Routes */}
-      <Route path="/" element={<Home />} />
-      <Route path="/products" element={<Products />} />
-      <Route path="/products/:id" element={<ProductDetail />} />
-      <Route path="/checkout" element={<Checkout />} />
-      <Route path="/journal" element={<Journal />} />
-      <Route path="/story" element={<Story />} />
-      <Route path="/process" element={<Process />} />
+    <AuthProvider>
+      <Routes>
+        {/* Client Routes */}
+        <Route path="/" element={<Home />} />
+        <Route path="/products" element={<Products />} />
+        <Route path="/products/:id" element={<ProductDetail />} />
+        <Route path="/checkout" element={<Checkout />} />
+        <Route path="/journal" element={<Journal />} />
+        <Route path="/story" element={<Story />} />
+        <Route path="/process" element={<Process />} />
 
-      {/* Admin Routes */}
-      <Route path="/admin" element={<Dashboard />} />
-      <Route path="/admin/products" element={<AdminProducts />} />
-      <Route path="/admin/orders" element={<AdminOrder />} />
-      <Route path="/admin/customers" element={<AdminCustomers />} />
-      <Route path="/admin/sales" element={<AdminSales />} />
-      <Route path="/admin/discounts" element={<Discounts />} />
-    </Routes>
+        {/* Login Route */}
+        <Route path="/login" element={<Login />} />
+
+        {/* Owner and Admin Routes */}
+        <Route element={<ProtectedRoute allowedRoles={["owner", "admin"]} />}>
+          <Route path="/admin" element={<Dashboard />} />
+          <Route path="/admin/products" element={<AdminProducts />} />
+          <Route path="/admin/orders" element={<AdminOrder />} />
+          <Route path="/admin/customers" element={<AdminCustomers />} />
+          <Route path="/admin/sales" element={<AdminSales />} />
+        </Route>
+
+        {/* Owner Only Route */}
+        <Route element={<ProtectedRoute allowedRoles={["owner"]} />}>
+          <Route path="/admin/discounts" element={<Discounts />} />
+        </Route>
+
+        {/* Unauthorized */}
+        <Route
+          path="/unauthorized"
+          element={
+            <div className="min-h-screen flex flex-col items-center justify-center bg-[#fffefa] px-4">
+              <h1 className="font-primary text-3xl text-[#284333] mb-3">
+                Access Denied
+              </h1>
+              <p className="text-sm text-[#858779] text-center">
+                You do not have permission to access this page.
+              </p>
+            </div>
+          }
+        />
+      </Routes>
+    </AuthProvider>
   );
 }
 

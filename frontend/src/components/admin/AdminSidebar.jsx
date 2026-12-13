@@ -1,11 +1,12 @@
-import { NavLink } from "react-router-dom";
+
+import { NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/useAuth";
 
 import { RxDashboard } from "react-icons/rx";
 import { LuBoxes } from "react-icons/lu";
 import { PiShoppingCart } from "react-icons/pi";
 import { FaRegUser } from "react-icons/fa";
-import { MdOutlineReport } from "react-icons/md";
-import { MdOutlineDiscount } from "react-icons/md";
+import { MdOutlineReport, MdOutlineDiscount } from "react-icons/md";
 
 import {
   FiChevronLeft,
@@ -13,6 +14,7 @@ import {
   FiX,
   FiSettings,
   FiHelpCircle,
+  FiLogOut,
 } from "react-icons/fi";
 
 const navigation = [
@@ -54,6 +56,15 @@ export default function AdminSidebar({
   onToggle,
   onClose,
 }) {
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+
+  const handleLogout = () => {
+    logout();
+    onClose();
+    navigate("/login", { replace: true });
+  };
+
   return (
     <>
       {/* MOBILE OVERLAY */}
@@ -86,10 +97,8 @@ export default function AdminSidebar({
           }
         `}
       >
-
         {/* HEADER */}
         <div className="flex items-center justify-between mb-10">
-
           {!isCollapsed && (
             <h1 className="text-2xl font-primary whitespace-nowrap">
               Arkaz Studio
@@ -122,7 +131,6 @@ export default function AdminSidebar({
           >
             <FiX size={20} />
           </button>
-
         </div>
 
         {/* ADMIN LABEL */}
@@ -146,9 +154,7 @@ export default function AdminSidebar({
                 title={isCollapsed ? item.label : ""}
                 className={({ isActive }) =>
                   `flex items-center ${
-                    isCollapsed
-                      ? "justify-center"
-                      : "gap-3"
+                    isCollapsed ? "justify-center" : "gap-3"
                   }
                   px-3 py-3 rounded transition
                   ${
@@ -172,9 +178,7 @@ export default function AdminSidebar({
 
         {/* BOTTOM SECTION */}
         <div className="mt-auto pt-8">
-
           <div className="border-t border-white/20 pt-5 space-y-2">
-
             <button
               type="button"
               title={isCollapsed ? "Settings" : ""}
@@ -203,8 +207,23 @@ export default function AdminSidebar({
               )}
             </button>
 
-          </div>
+            {/* LOGOUT */}
+            <button
+              type="button"
+              onClick={handleLogout}
+              title={isCollapsed ? "Logout" : ""}
+              className={`w-full flex items-center ${
+                isCollapsed ? "justify-center" : "gap-3"
+              } px-3 py-3 text-gray-300 hover:bg-red-500/20
+              hover:text-white rounded transition`}
+            >
+              <FiLogOut size={18} className="shrink-0" />
 
+              {!isCollapsed && (
+                <span className="text-sm">Logout</span>
+              )}
+            </button>
+          </div>
         </div>
       </aside>
     </>
