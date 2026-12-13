@@ -3,6 +3,8 @@ const cors = require("cors");
 require("dotenv").config();
 
 const db = require("./config/database");
+const authRoutes = require("./routes/authRoutes");
+const adminRoutes = require("./routes/adminRoutes");
 
 const app = express();
 
@@ -14,12 +16,16 @@ app.use(
 
 app.use(express.json());
 
+app.use("/api/admin", adminRoutes);
+
+// Welcome
 app.get("/", (req, res) => {
   res.json({
     message: "Welcome to Arkaz API",
   });
 });
 
+// Test database
 app.get("/api/test-db", async (req, res) => {
   try {
     const result = await db.query("SELECT NOW()");
@@ -38,5 +44,11 @@ app.get("/api/test-db", async (req, res) => {
     });
   }
 });
+
+// Authentication routes
+app.use("/api/auth", authRoutes);
+
+// Admin routes
+app.use("/api/admin", adminRoutes);
 
 module.exports = app;
