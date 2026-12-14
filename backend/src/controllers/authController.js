@@ -25,7 +25,7 @@ const login = async (req, res) => {
       `SELECT id, name, email, password_hash, role, is_active
        FROM users
        WHERE email = $1`,
-      [email.toLowerCase().trim()]
+      [email.toLowerCase().trim()],
     );
 
     if (result.rows.length === 0) {
@@ -44,10 +44,7 @@ const login = async (req, res) => {
       });
     }
 
-    const isPasswordValid = await bcrypt.compare(
-      password,
-      user.password_hash
-    );
+    const isPasswordValid = await bcrypt.compare(password, user.password_hash);
 
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -68,7 +65,7 @@ const login = async (req, res) => {
       process.env.JWT_SECRET,
       {
         expiresIn: process.env.JWT_EXPIRES_IN || "1d",
-      }
+      },
     );
 
     return res.status(200).json({
@@ -99,7 +96,7 @@ const getMe = async (req, res) => {
       `SELECT id, name, email, role
        FROM users
        WHERE id = $1 AND is_active = TRUE`,
-      [req.user.id]
+      [req.user.id],
     );
 
     if (result.rows.length === 0) {
@@ -145,7 +142,7 @@ const forgotPassword = async (req, res) => {
       `SELECT id, name, email
        FROM users
        WHERE email = $1 AND is_active = TRUE`,
-      [normalizedEmail]
+      [normalizedEmail],
     );
 
     // Return the same response whether the account exists or not.
@@ -171,7 +168,7 @@ const forgotPassword = async (req, res) => {
     await pool.query(
       `DELETE FROM password_reset_tokens
        WHERE user_id = $1 AND used_at IS NULL`,
-      [user.id]
+      [user.id],
     );
 
     // Token expires in 15 minutes.
@@ -179,13 +176,12 @@ const forgotPassword = async (req, res) => {
       `INSERT INTO password_reset_tokens
        (user_id, token_hash, expires_at)
        VALUES ($1, $2, NOW() + INTERVAL '15 minutes')`,
-      [user.id, tokenHash]
+      [user.id, tokenHash],
     );
 
     const frontendUrl = process.env.FRONTEND_URL.replace(/\/+$/, "");
 
-    const resetLink =
-      `${frontendUrl}/reset-password?token=${resetToken}`;
+    const resetLink = `${frontendUrl}/reset-password?token=${resetToken}`;
 
     const { data, error } = await resend.emails.send({
       from: process.env.RESEND_FROM_EMAIL,
@@ -253,7 +249,7 @@ const forgotPassword = async (req, res) => {
       await pool.query(
         `DELETE FROM password_reset_tokens
          WHERE token_hash = $1`,
-        [tokenHash]
+        [tokenHash],
       );
 
       return res.status(200).json({
@@ -282,8 +278,12 @@ const forgotPassword = async (req, res) => {
 const resetPassword = async (req, res) => {
   const { token, password } = req.body;
 
-  if (!token || typeof token !== "string" ||
-      !password || typeof password !== "string") {
+  if (
+    !token ||
+    typeof token !== "string" ||
+    !password ||
+    typeof password !== "string"
+  ) {
     return res.status(400).json({
       success: false,
       message: "Token and new password are required.",
@@ -300,10 +300,7 @@ const resetPassword = async (req, res) => {
   const client = await pool.connect();
 
   try {
-    const tokenHash = crypto
-      .createHash("sha256")
-      .update(token)
-      .digest("hex");
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
 
     await client.query("BEGIN");
 
@@ -314,7 +311,7 @@ const resetPassword = async (req, res) => {
          AND expires_at > NOW()
          AND used_at IS NULL
        FOR UPDATE`,
-      [tokenHash]
+      [tokenHash],
     );
 
     if (result.rows.length === 0) {
@@ -330,27 +327,36 @@ const resetPassword = async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, 10);
 
-    await client.query(
+    const updateResult = await client.query(
       `UPDATE users
-       SET password_hash = $1,
-           updated_at = NOW()
-       WHERE id = $2 AND is_active = TRUE`,
-      [passwordHash, resetRecord.user_id]
+   SET password_hash = $1,
+       updated_at = NOW()
+   WHERE id = $2 AND is_active = TRUE`,
+      [passwordHash, resetRecord.user_id],
     );
+
+    if (updateResult.rowCount === 0) {
+      await client.query("ROLLBACK");
+
+      return res.status(400).json({
+        success: false,
+        message: "Unable to reset password for this account.",
+      });
+    }
 
     // Mark this token as used.
     await client.query(
       `UPDATE password_reset_tokens
        SET used_at = NOW()
        WHERE id = $1`,
-      [resetRecord.id]
+      [resetRecord.id],
     );
 
     // Invalidate other unused reset tokens for this account.
     await client.query(
       `DELETE FROM password_reset_tokens
        WHERE user_id = $1 AND used_at IS NULL`,
-      [resetRecord.user_id]
+      [resetRecord.user_id],
     );
 
     await client.query("COMMIT");
