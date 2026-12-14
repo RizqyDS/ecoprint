@@ -4,6 +4,8 @@ const router = express.Router();
 const {
   login,
   getMe,
+  forgotPassword,
+  resetPassword,
 } = require("../controllers/authController");
 
 const {
@@ -14,10 +16,16 @@ const {
 // Login
 router.post("/login", login);
 
-// Get current logged-in user
+// Get current user
 router.get("/me", authenticateToken, getMe);
 
-// Owner-only route
+// Forgot password
+router.post("/forgot-password", forgotPassword);
+
+// Reset password
+router.post("/reset-password", resetPassword);
+
+// Owner only
 router.get(
   "/owner-only",
   authenticateToken,
