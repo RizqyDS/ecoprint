@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/useAuth";
 
 import { FiEye, FiEyeOff, FiArrowUpRight } from "react-icons/fi";
@@ -151,6 +151,13 @@ export default function Login() {
                     >
                       Password
                     </label>
+
+                    <Link
+                      to="/forgot-password"
+                      className="text-xs text-[#426653] hover:text-[#284333] transition-colors"
+                    >
+                      Forgot Password?
+                    </Link>
                   </div>
 
                   <div className="relative">

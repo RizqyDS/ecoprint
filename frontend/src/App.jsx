@@ -1,9 +1,10 @@
-
 import { Routes, Route } from "react-router-dom";
 
 // Authentication
 import { AuthProvider } from "./context/AuthContext.jsx";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
+import ForgotPassword from "./pages/auth/ForgotPassword";
+import ResetPassword from "./pages/auth/ResetPassword";
 
 // Client Pages
 import Home from "./pages/client/Home";
@@ -40,6 +41,8 @@ function App() {
 
         {/* Login Route */}
         <Route path="/login" element={<Login />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
 
         {/* Owner and Admin Routes */}
         <Route element={<ProtectedRoute allowedRoles={["owner", "admin"]} />}>
