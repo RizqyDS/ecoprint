@@ -22,6 +22,8 @@ import AdminOrder from "./pages/admin/AdminOrder";
 import AdminCustomers from "./pages/admin/AdminCustomers";
 import AdminSales from "./pages/admin/AdminSales";
 import Discounts from "./pages/admin/Discounts";
+import AddProduct from "./pages/admin/AddProduct";
+import EditProduct from "./pages/admin/EditProduct";
 
 // Login Page
 import Login from "./pages/auth/Login";
@@ -51,6 +53,8 @@ function App() {
           <Route path="/admin/orders" element={<AdminOrder />} />
           <Route path="/admin/customers" element={<AdminCustomers />} />
           <Route path="/admin/sales" element={<AdminSales />} />
+          <Route path="/admin/products/new" element={<AddProduct />} />
+          <Route path="/admin/products/edit/:id" element={<EditProduct />} />
         </Route>
 
         {/* Owner Only Route */}

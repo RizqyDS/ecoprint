@@ -375,6 +375,63 @@ const deleteProduct = async (req, res) => {
   }
 };
 
+// POST /api/products/:id/restore
+// Restore soft-deleted product
+const restoreProduct = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!/^\d+$/.test(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID.",
+      });
+    }
+
+    const result = await pool.query(
+      `UPDATE products
+       SET is_active = TRUE,
+           updated_at = NOW()
+       WHERE id = $1
+         AND is_active = FALSE
+       RETURNING *`,
+      [id]
+    );
+
+    if (result.rowCount === 0) {
+      const existingProduct = await pool.query(
+        "SELECT id FROM products WHERE id = $1",
+        [id]
+      );
+
+      if (existingProduct.rowCount === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Product not found.",
+        });
+      }
+
+      return res.status(400).json({
+        success: false,
+        message: "Product is already active.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Product restored successfully.",
+      product: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Restore product error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to restore product.",
+    });
+  }
+};
+
 module.exports = {
   getProducts,
   getAllProducts,
@@ -382,4 +439,5 @@ module.exports = {
   createProduct,
   updateProduct,
   deleteProduct,
+  restoreProduct,
 };

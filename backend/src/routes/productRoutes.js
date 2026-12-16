@@ -8,7 +8,9 @@ const {
   createProduct,
   updateProduct,
   deleteProduct,
+  restoreProduct,
 } = require("../controllers/productController");
+
 const {
   authenticateToken,
   authorizeRoles,
@@ -48,6 +50,13 @@ router.delete(
   authenticateToken,
   authorizeRoles("owner", "admin"),
   deleteProduct
+);
+
+router.patch(
+  "/:id/restore",
+  authenticateToken,
+  authorizeRoles("owner", "admin"),
+  restoreProduct
 );
 
 
