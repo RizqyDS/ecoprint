@@ -5,6 +5,7 @@ require("dotenv").config();
 const db = require("./config/database");
 const authRoutes = require("./routes/authRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const productRoutes = require("./routes/productRoutes");
 
 const app = express();
 
@@ -50,5 +51,7 @@ app.use("/api/auth", authRoutes);
 
 // Admin routes
 app.use("/api/admin", adminRoutes);
+// Product routes
+app.use("/api/products", productRoutes);
 
 module.exports = app;

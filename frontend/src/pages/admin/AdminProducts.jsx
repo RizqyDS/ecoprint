@@ -1,19 +1,70 @@
-
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import AdminLayout from "../../components/admin/AdminLayout";
-import productsData from "../../data/products";
+import { useAuth } from "../../context/useAuth";
+
+const API_URL = "http://localhost:5001/api";
 
 export default function AdminProducts() {
+  const { token } = useAuth();
+
   // PRODUCT DATA
-  const [products] = useState(productsData);
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   // FILTER STATES
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("all");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
+
+  // FETCH PRODUCTS FROM BACKEND
+  useEffect(() => {
+    if (!token) return;
+
+    const controller = new AbortController();
+
+    const fetchProducts = async () => {
+      try {
+        const response = await fetch(
+          `${API_URL}/products/admin/all`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+            signal: controller.signal,
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.message || "Failed to fetch products."
+          );
+        }
+
+        setProducts(data.products || []);
+        setError("");
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          setError(err.message || "Something went wrong.");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchProducts();
+
+    return () => {
+      controller.abort();
+    };
+  }, [token]);
 
   // CATEGORY LABEL
   const getCategoryLabel = (category) => {
@@ -48,28 +99,37 @@ export default function AdminProducts() {
     };
   };
 
+  // PRODUCT STATUS
+  const getProductStatus = (product) => {
+    return product.is_active ? "active" : "archived";
+  };
+
   // STATISTICS
   const totalProducts = products.length;
 
   const activeProducts = products.filter(
-    (product) => (product.status || "active") === "active"
+    (product) => product.is_active
+  ).length;
+
+  const archivedProducts = products.filter(
+    (product) => !product.is_active
   ).length;
 
   const totalStock = products.reduce(
-    (total, product) => total + Number(product.stock || 0),
+    (total, product) =>
+      total + Number(product.stock || 0),
     0
   );
 
   const lowStockProducts = products.filter(
     (product) =>
+      product.is_active &&
       Number(product.stock || 0) > 0 &&
       Number(product.stock || 0) <= 8
   ).length;
 
-  const totalSold = products.reduce(
-    (total, product) => total + Number(product.sold || 0),
-    0
-  );
+  // Temporary until sales data is connected
+  const totalSold = 0;
 
   const totalCollections = new Set(
     products.map((product) => product.category)
@@ -78,7 +138,7 @@ export default function AdminProducts() {
   // FILTER PRODUCTS
   const filteredProducts = useMemo(() => {
     return products.filter((product) => {
-      const status = product.status || "active";
+      const status = getProductStatus(product);
       const stock = Number(product.stock || 0);
 
       // TAB FILTER
@@ -86,8 +146,9 @@ export default function AdminProducts() {
         activeTab === "all" || status === activeTab;
 
       // SEARCH FILTER
-      const matchSearch =
-        product.name?.toLowerCase().includes(search.toLowerCase());
+      const matchSearch = product.name
+        ?.toLowerCase()
+        .includes(search.toLowerCase());
 
       // CATEGORY FILTER
       const matchCategory =
@@ -132,8 +193,8 @@ export default function AdminProducts() {
       getCategoryLabel(product.category),
       product.price,
       product.stock,
-      product.sold || 0,
-      product.status || "active",
+      0,
+      getProductStatus(product),
     ]);
 
     const csv = [headers, ...rows]
@@ -276,18 +337,9 @@ export default function AdminProducts() {
                   count: activeProducts,
                 },
                 {
-                  label: "Drafts",
-                  value: "draft",
-                  count: products.filter(
-                    (product) => product.status === "draft"
-                  ).length,
-                },
-                {
                   label: "Archived",
                   value: "archived",
-                  count: products.filter(
-                    (product) => product.status === "archived"
-                  ).length,
+                  count: archivedProducts,
                 },
               ].map((tab) => (
                 <button
@@ -373,107 +425,154 @@ export default function AdminProducts() {
               </thead>
 
               <tbody>
-                {filteredProducts.map((product) => {
-                  const stockStatus = getStockStatus(
-                    Number(product.stock || 0)
-                  );
 
-                  const status = product.status || "active";
-
-                  return (
-                    <tr
-                      key={product.id}
-                      className="border-b border-[#deded3] hover:bg-[#faf9f4] transition"
+                {/* AUTHENTICATION REQUIRED */}
+                {!token && (
+                  <tr>
+                    <td
+                      colSpan="7"
+                      className="text-center py-12 text-red-600"
                     >
+                      Authentication required. Please log in again.
+                    </td>
+                  </tr>
+                )}
 
-                      {/* PRODUCT */}
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-3">
-
-                          <img
-                            src={product.image}
-                            alt={product.name}
-                            className="w-12 h-12 object-cover rounded"
-                          />
-
-                          <div>
-                            <p className="font-medium text-[#284333]">
-                              {product.name}
-                            </p>
-
-                            <p className="text-xs text-[#858779] mt-1">
-                              ECO-{String(product.id).padStart(4, "0")}
-                            </p>
-                          </div>
-
-                        </div>
-                      </td>
-
-                      {/* CATEGORY */}
-                      <td className="px-5 py-3 text-[#526354]">
-                        {getCategoryLabel(product.category)}
-                      </td>
-
-                      {/* PRICE */}
-                      <td className="px-5 py-3 text-[#526354]">
-                        ${Number(product.price || 0).toFixed(2)}
-                      </td>
-
-                      {/* STOCK */}
-                      <td className="px-5 py-3">
-                        <span
-                          className={`px-2 py-1 rounded text-xs ${stockStatus.className}`}
-                        >
-                          {stockStatus.label}
-                        </span>
-                      </td>
-
-                      {/* SOLD */}
-                      <td className="px-5 py-3 text-[#526354]">
-                        {product.sold || 0}
-                      </td>
-
-                      {/* STATUS */}
-                      <td className="px-5 py-3">
-                        <span
-                          className={`px-2 py-1 rounded text-xs ${
-                            status === "active"
-                              ? "bg-[#e8eddf] text-[#426653]"
-                              : status === "draft"
-                              ? "bg-[#f7ecd5] text-[#a56a1c]"
-                              : "bg-gray-100 text-gray-600"
-                          }`}
-                        >
-                          {status.charAt(0).toUpperCase() + status.slice(1)}
-                        </span>
-                      </td>
-
-                      {/* ACTION */}
-                      <td className="px-5 py-3">
-                        <button
-                          type="button"
-                          title="More actions"
-                          className="text-xl px-2 hover:text-[#426653]"
-                        >
-                          ⋯
-                        </button>
-                      </td>
-
-                    </tr>
-                  );
-                })}
-
-                {/* EMPTY STATE */}
-                {filteredProducts.length === 0 && (
+                {/* LOADING */}
+                {token && loading && (
                   <tr>
                     <td
                       colSpan="7"
                       className="text-center py-12 text-[#858779]"
                     >
-                      No products found.
+                      Loading products...
                     </td>
                   </tr>
                 )}
+
+                {/* ERROR */}
+                {token && !loading && error && (
+                  <tr>
+                    <td
+                      colSpan="7"
+                      className="text-center py-12 text-red-600"
+                    >
+                      {error}
+                    </td>
+                  </tr>
+                )}
+
+                {/* PRODUCT LIST */}
+                {token && !loading && !error &&
+                  filteredProducts.map((product) => {
+                    const stockStatus = getStockStatus(
+                      Number(product.stock || 0)
+                    );
+
+                    const status = getProductStatus(product);
+
+                    return (
+                      <tr
+                        key={product.id}
+                        className="border-b border-[#deded3] hover:bg-[#faf9f4] transition"
+                      >
+
+                        {/* PRODUCT */}
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-3">
+
+                            {product.image_url ? (
+                              <img
+                                src={product.image_url}
+                                alt={product.name}
+                                className="w-12 h-12 object-cover rounded"
+                              />
+                            ) : (
+                              <div className="w-12 h-12 rounded bg-[#edf0e7] flex items-center justify-center text-xs text-[#858779]">
+                                No image
+                              </div>
+                            )}
+
+                            <div>
+                              <p className="font-medium text-[#284333]">
+                                {product.name}
+                              </p>
+
+                              <p className="text-xs text-[#858779] mt-1">
+                                ECO-{String(product.id).padStart(4, "0")}
+                              </p>
+                            </div>
+
+                          </div>
+                        </td>
+
+                        {/* CATEGORY */}
+                        <td className="px-5 py-3 text-[#526354]">
+                          {getCategoryLabel(product.category)}
+                        </td>
+
+                        {/* PRICE */}
+                        <td className="px-5 py-3 text-[#526354]">
+                          ${Number(product.price || 0).toFixed(2)}
+                        </td>
+
+                        {/* STOCK */}
+                        <td className="px-5 py-3">
+                          <span
+                            className={`px-2 py-1 rounded text-xs ${stockStatus.className}`}
+                          >
+                            {stockStatus.label}
+                          </span>
+                        </td>
+
+                        {/* SOLD */}
+                        <td className="px-5 py-3 text-[#526354]">
+                          0
+                        </td>
+
+                        {/* STATUS */}
+                        <td className="px-5 py-3">
+                          <span
+                            className={`px-2 py-1 rounded text-xs ${
+                              status === "active"
+                                ? "bg-[#e8eddf] text-[#426653]"
+                                : "bg-gray-100 text-gray-600"
+                            }`}
+                          >
+                            {status.charAt(0).toUpperCase() +
+                              status.slice(1)}
+                          </span>
+                        </td>
+
+                        {/* ACTION */}
+                        <td className="px-5 py-3">
+                          <Link
+                            to={`/admin/products/edit/${product.id}`}
+                            title="Edit product"
+                            className="text-[#426653] hover:text-[#284333] font-medium"
+                          >
+                            Edit
+                          </Link>
+                        </td>
+
+                      </tr>
+                    );
+                  })}
+
+                {/* EMPTY STATE */}
+                {token &&
+                  !loading &&
+                  !error &&
+                  filteredProducts.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan="7"
+                        className="text-center py-12 text-[#858779]"
+                      >
+                        No products found.
+                      </td>
+                    </tr>
+                  )}
 
               </tbody>
             </table>
@@ -504,6 +603,7 @@ export default function AdminProducts() {
             {products
               .filter(
                 (product) =>
+                  product.is_active &&
                   Number(product.stock || 0) > 0 &&
                   Number(product.stock || 0) <= 8
               )
@@ -550,7 +650,8 @@ export default function AdminProducts() {
               { label: "Gift Card", value: "gift" },
             ].map((category) => {
               const count = products.filter(
-                (product) => product.category === category.value
+                (product) =>
+                  product.category === category.value
               ).length;
 
               return (
