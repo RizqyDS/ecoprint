@@ -1,12 +1,14 @@
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   FiArrowLeft,
-  FiImage,
   FiSave,
   FiStar,
   FiPackage,
   FiInfo,
+  FiUploadCloud,
+  FiX,
 } from "react-icons/fi";
 
 import AdminLayout from "../../components/admin/AdminLayout";
@@ -21,17 +23,28 @@ const initialForm = {
   price: "",
   stock: "",
   material: "",
-  image_url: "",
   is_featured: false,
 };
+
+const MAX_IMAGES = 5;
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
 export default function AddProduct() {
   const navigate = useNavigate();
   const { token } = useAuth();
 
   const [formData, setFormData] = useState(initialForm);
+  const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    return () => {
+      images.forEach((image) => URL.revokeObjectURL(image.preview));
+    };
+  }, [images]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -40,6 +53,51 @@ export default function AddProduct() {
       ...prev,
       [name]: type === "checkbox" ? checked : value,
     }));
+  };
+
+  const handleImageChange = (e) => {
+    const selectedFiles = Array.from(e.target.files || []);
+
+    // Reset input so the same file can be selected again.
+    e.target.value = "";
+
+    if (images.length + selectedFiles.length > MAX_IMAGES) {
+      setError("You can upload a maximum of 5 product images.");
+      return;
+    }
+
+    const newImages = [];
+
+    for (const file of selectedFiles) {
+      if (!allowedTypes.includes(file.type)) {
+        setError("Only JPG, PNG, and WEBP images are allowed.");
+        return;
+      }
+
+      if (file.size > MAX_FILE_SIZE) {
+        setError("Each image must be smaller than 5 MB.");
+        return;
+      }
+
+      newImages.push({
+        file,
+        preview: URL.createObjectURL(file),
+      });
+    }
+
+    setError("");
+    setImages((prev) => [...prev, ...newImages]);
+  };
+
+  const removeImage = (index) => {
+    setImages((prev) => {
+      const updatedImages = [...prev];
+
+      URL.revokeObjectURL(updatedImages[index].preview);
+      updatedImages.splice(index, 1);
+
+      return updatedImages;
+    });
   };
 
   const handleSubmit = async (e) => {
@@ -61,25 +119,34 @@ export default function AddProduct() {
       return;
     }
 
+    if (images.length === 0) {
+      setError("Please upload at least one product image.");
+      return;
+    }
+
     setLoading(true);
 
     try {
+      const payload = new FormData();
+
+      payload.append("name", formData.name.trim());
+      payload.append("description", formData.description.trim());
+      payload.append("category", formData.category);
+      payload.append("price", Number(formData.price));
+      payload.append("stock", Number(formData.stock));
+      payload.append("material", formData.material.trim());
+      payload.append("is_featured", formData.is_featured);
+
+      images.forEach((image) => {
+        payload.append("images", image.file);
+      });
+
       const response = await fetch(`${API_URL}/products`, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          name: formData.name.trim(),
-          description: formData.description.trim(),
-          category: formData.category,
-          price: Number(formData.price),
-          stock: Number(formData.stock),
-          material: formData.material.trim(),
-          image_url: formData.image_url.trim(),
-          is_featured: formData.is_featured,
-        }),
+        body: payload,
       });
 
       const data = await response.json();
@@ -108,7 +175,8 @@ export default function AddProduct() {
 
   return (
     <AdminLayout>
-      <div className="mx-auto max-w-5xl space-y-6 pb-10">
+      <div className="container mx-auto max-w-5xl space-y-6 pb-10 px-4 lg:px-8">
+
         {/* Header */}
         <div>
           <Link
@@ -123,6 +191,7 @@ export default function AddProduct() {
             <h1 className="text-2xl font-semibold text-[#284333]">
               Add New Product
             </h1>
+
             <p className="mt-1 text-sm text-[#858779]">
               Add a new botanical product to your Arkaz collection.
             </p>
@@ -138,12 +207,14 @@ export default function AddProduct() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
+
           {/* Basic Information */}
           <section className="rounded-xl border border-[#deded3] bg-white p-5 sm:p-7">
             <div className="mb-6">
               <h2 className="text-base font-semibold text-[#284333]">
                 Basic Information
               </h2>
+
               <p className="mt-1 text-sm text-[#858779]">
                 Provide the essential information about your product.
               </p>
@@ -154,6 +225,7 @@ export default function AddProduct() {
                 <label htmlFor="name" className={labelClass}>
                   Product Name <span className="text-red-500">*</span>
                 </label>
+
                 <input
                   id="name"
                   name="name"
@@ -171,6 +243,7 @@ export default function AddProduct() {
                 <label htmlFor="description" className={labelClass}>
                   Product Description
                 </label>
+
                 <textarea
                   id="description"
                   name="description"
@@ -186,6 +259,7 @@ export default function AddProduct() {
                 <label htmlFor="category" className={labelClass}>
                   Category <span className="text-red-500">*</span>
                 </label>
+
                 <select
                   id="category"
                   name="category"
@@ -214,6 +288,7 @@ export default function AddProduct() {
                 <h2 className="text-base font-semibold text-[#284333]">
                   Pricing & Inventory
                 </h2>
+
                 <p className="mt-1 text-sm text-[#858779]">
                   Set the product price and available stock.
                 </p>
@@ -225,6 +300,7 @@ export default function AddProduct() {
                 <label htmlFor="price" className={labelClass}>
                   Price (USD) <span className="text-red-500">*</span>
                 </label>
+
                 <input
                   id="price"
                   name="price"
@@ -243,6 +319,7 @@ export default function AddProduct() {
                 <label htmlFor="stock" className={labelClass}>
                   Stock Quantity <span className="text-red-500">*</span>
                 </label>
+
                 <input
                   id="stock"
                   name="stock"
@@ -265,6 +342,7 @@ export default function AddProduct() {
               <h2 className="text-base font-semibold text-[#284333]">
                 Product Details
               </h2>
+
               <p className="mt-1 text-sm text-[#858779]">
                 Add material information and product imagery.
               </p>
@@ -275,6 +353,7 @@ export default function AddProduct() {
                 <label htmlFor="material" className={labelClass}>
                   Material
                 </label>
+
                 <input
                   id="material"
                   name="material"
@@ -286,46 +365,90 @@ export default function AddProduct() {
                 />
               </div>
 
+              {/* Product Images */}
               <div>
-                <label htmlFor="image_url" className={labelClass}>
-                  Image URL
-                </label>
-                <div className="relative">
-                  <FiImage
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#858779]"
-                    size={18}
-                  />
-                  <input
-                    id="image_url"
-                    name="image_url"
-                    type="url"
-                    value={formData.image_url}
-                    onChange={handleChange}
-                    placeholder="https://example.com/product-image.jpg"
-                    className={`${inputClass} pl-11`}
-                  />
+                <div className="mb-2 flex items-center justify-between">
+                  <label className={labelClass}>
+                    Product Images <span className="text-red-500">*</span>
+                  </label>
+
+                  <span className="text-xs text-[#858779]">
+                    {images.length}/{MAX_IMAGES} images
+                  </span>
                 </div>
 
-                {formData.image_url && (
-                  <div className="mt-4">
-                    <p className="mb-2 text-xs font-medium text-[#858779]">
+                <label
+                  htmlFor="product-images"
+                  className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#deded3] bg-[#fafbf8] px-5 py-8 text-center transition hover:border-[#284d3b] hover:bg-[#f5f7f2] ${
+                    images.length >= MAX_IMAGES
+                      ? "pointer-events-none opacity-50"
+                      : ""
+                  }`}
+                >
+                  <FiUploadCloud size={30} className="mb-3 text-[#284d3b]" />
+
+                  <span className="text-sm font-medium text-[#284333]">
+                    Click to upload product images
+                  </span>
+
+                  <span className="mt-1 text-xs text-[#858779]">
+                    JPG, PNG or WEBP · Maximum 5 MB per image
+                  </span>
+
+                  <input
+                    id="product-images"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    onChange={handleImageChange}
+                    disabled={images.length >= MAX_IMAGES}
+                    className="hidden"
+                  />
+                </label>
+
+                {/* Image Preview */}
+                {images.length > 0 && (
+                  <div className="mt-5">
+                    <p className="mb-3 text-sm font-medium text-[#284333]">
                       Image Preview
                     </p>
-                    <img
-                      src={formData.image_url}
-                      alt="Product preview"
-                      className="h-40 w-40 rounded-lg border border-[#deded3] bg-[#f8f8f4] object-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = "none";
-                      }}
-                      onLoad={(e) => {
-                        e.currentTarget.style.display = "block";
-                      }}
-                    />
+
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-5">
+                      {images.map((image, index) => (
+                        <div
+                          key={image.preview}
+                          className="group relative"
+                        >
+                          <img
+                            src={image.preview}
+                            alt={`Product preview ${index + 1}`}
+                            className="aspect-square w-full rounded-lg border border-[#deded3] bg-[#f8f8f4] object-cover"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => removeImage(index)}
+                            className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white text-red-500 shadow transition hover:bg-red-50"
+                            aria-label={`Remove image ${index + 1}`}
+                          >
+                            <FiX size={16} />
+                          </button>
+
+                          <span className="mt-2 block truncate text-xs text-[#858779]">
+                            Image {index + 1}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
+
+                <p className="mt-3 text-xs text-[#858779]">
+                  You can upload up to 5 images for each product.
+                </p>
               </div>
 
+              {/* Featured Product */}
               <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#deded3] p-4 transition hover:bg-[#fafbf8]">
                 <input
                   type="checkbox"
@@ -340,6 +463,7 @@ export default function AddProduct() {
                     <FiStar size={16} />
                     Featured Product
                   </span>
+
                   <span className="mt-1 block text-xs text-[#858779]">
                     Highlight this product in your featured collection.
                   </span>

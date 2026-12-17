@@ -1,4 +1,10 @@
+
 const pool = require("../config/database");
+const cloudinary = require("../config/cloudinary");
+
+// ==========================================
+// HELPER FUNCTIONS
+// ==========================================
 
 // Generate slug from product name
 const generateSlug = (name) => {
@@ -9,8 +15,112 @@ const generateSlug = (name) => {
     .replace(/^-|-$/g, "");
 };
 
-// GET /api/products
-// Get all active products
+// Parse boolean values
+const parseBoolean = (value, defaultValue = false) => {
+  if (value === undefined || value === null || value === "") {
+    return defaultValue;
+  }
+
+  if (typeof value === "boolean") {
+    return value;
+  }
+
+  if (value === "true") return true;
+  if (value === "false") return false;
+
+  return null;
+};
+
+// Get product images
+const getProductImages = (product) => {
+  let gallery = product.image_gallery;
+
+  if (typeof gallery === "string") {
+    try {
+      gallery = JSON.parse(gallery);
+    } catch {
+      gallery = [];
+    }
+  }
+
+  if (Array.isArray(gallery) && gallery.length > 0) {
+    return gallery;
+  }
+
+  if (product.image_url) {
+    return [
+      {
+        url: product.image_url,
+        public_id: product.image_public_id || null,
+      },
+    ];
+  }
+
+  return [];
+};
+
+// Upload images to Cloudinary
+const uploadImagesToCloudinary = async (files) => {
+  const uploadedImages = [];
+
+  try {
+    for (const file of files) {
+      const result = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          {
+            folder: "arkaz/products",
+            resource_type: "image",
+          },
+          (error, result) => {
+            if (error) reject(error);
+            else resolve(result);
+          }
+        );
+
+        stream.end(file.buffer);
+      });
+
+      uploadedImages.push({
+        url: result.secure_url,
+        public_id: result.public_id,
+      });
+    }
+
+    return uploadedImages;
+  } catch (error) {
+    await deleteCloudinaryImages(uploadedImages);
+    throw error;
+  }
+};
+
+// Delete images from Cloudinary
+const deleteCloudinaryImages = async (images) => {
+  if (!Array.isArray(images)) return;
+
+  const publicIds = [
+    ...new Set(
+      images
+        .map((image) => image.public_id)
+        .filter(Boolean)
+    ),
+  ];
+
+  for (const publicId of publicIds) {
+    try {
+      await cloudinary.uploader.destroy(publicId);
+    } catch (error) {
+      console.error(
+        `Failed to delete Cloudinary image ${publicId}:`,
+        error.message
+      );
+    }
+  }
+};
+
+// ==========================================
+// GET ACTIVE PRODUCTS (PUBLIC)
+// ==========================================
+
 const getProducts = async (req, res) => {
   try {
     const result = await pool.query(
@@ -22,20 +132,22 @@ const getProducts = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      count: result.rows.length,
       products: result.rows,
     });
   } catch (error) {
-    console.error("Get products error:", error.message);
+    console.error("Get products error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to retrieve products.",
+      message: "Failed to fetch products.",
     });
   }
 };
 
-// Get all products for Admin (including inactive products)
+// ==========================================
+// GET ALL PRODUCTS (ADMIN)
+// ==========================================
+
 const getAllProducts = async (req, res) => {
   try {
     const result = await pool.query(
@@ -46,21 +158,22 @@ const getAllProducts = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      count: result.rows.length,
       products: result.rows,
     });
   } catch (error) {
-    console.error("Get all products error:", error.message);
+    console.error("Get all products error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to retrieve products.",
+      message: "Failed to fetch products.",
     });
   }
 };
 
-// GET /api/products/:id
-// Get product detail
+// ==========================================
+// GET PRODUCT BY ID (PUBLIC)
+// ==========================================
+
 const getProductById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -91,55 +204,65 @@ const getProductById = async (req, res) => {
       product: result.rows[0],
     });
   } catch (error) {
-    console.error("Get product detail error:", error.message);
+    console.error("Get product by ID error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to retrieve product.",
+      message: "Failed to fetch product.",
     });
   }
 };
 
-// POST /api/products
-// Create product
+// ==========================================
+// CREATE PRODUCT
+// ==========================================
+
 const createProduct = async (req, res) => {
+  let uploadedImages = [];
+
   try {
     const {
       name,
-      description = null,
+      description,
       price,
       stock,
       category,
-      material = null,
-      image_url = null,
-      is_featured = false,
+      material,
     } = req.body;
 
     if (
       !name ||
-      !category ||
+      !name.trim() ||
       price === undefined ||
-      stock === undefined
+      stock === undefined ||
+      !category
     ) {
       return res.status(400).json({
         success: false,
-        message: "Name, category, price, and stock are required.",
+        message: "Name, price, stock, and category are required.",
       });
     }
 
-    if (
-      !Number.isFinite(Number(price)) ||
-      Number(price) < 0 ||
-      !Number.isInteger(Number(stock)) ||
-      Number(stock) < 0
-    ) {
+    const parsedPrice = Number(price);
+    const parsedStock = Number(stock);
+
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
       return res.status(400).json({
         success: false,
-        message: "Invalid price or stock value.",
+        message: "Price must be a valid non-negative number.",
       });
     }
 
-    if (typeof is_featured !== "boolean") {
+    if (!Number.isInteger(parsedStock) || parsedStock < 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Stock must be a valid non-negative integer.",
+      });
+    }
+
+    const isFeatured = parseBoolean(req.body.is_featured, false);
+
+    if (isFeatured === null) {
       return res.status(400).json({
         success: false,
         message: "is_featured must be a boolean.",
@@ -151,9 +274,26 @@ const createProduct = async (req, res) => {
     if (!slug) {
       return res.status(400).json({
         success: false,
-        message: "Invalid product name.",
+        message: "Product name is invalid.",
       });
     }
+
+    const files = req.files || [];
+
+    if (files.length > 5) {
+      return res.status(400).json({
+        success: false,
+        message: "A product can have a maximum of 5 images.",
+      });
+    }
+
+    if (files.length > 0) {
+      uploadedImages = await uploadImagesToCloudinary(files);
+    }
+
+    const imageUrl = uploadedImages[0]?.url || null;
+    const imagePublicId = uploadedImages[0]?.public_id || null;
+    const imageGallery = JSON.stringify(uploadedImages);
 
     const result = await pool.query(
       `INSERT INTO products (
@@ -165,20 +305,24 @@ const createProduct = async (req, res) => {
         category,
         material,
         image_url,
+        image_public_id,
+        image_gallery,
         is_featured
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)
       RETURNING *`,
       [
         name.trim(),
         slug,
-        description,
-        Number(price),
-        Number(stock),
-        category.trim(),
-        material,
-        image_url,
-        is_featured,
+        description || null,
+        parsedPrice,
+        parsedStock,
+        category,
+        material || null,
+        imageUrl,
+        imagePublicId,
+        imageGallery,
+        isFeatured,
       ]
     );
 
@@ -188,12 +332,14 @@ const createProduct = async (req, res) => {
       product: result.rows[0],
     });
   } catch (error) {
-    console.error("Create product error:", error.message);
+    await deleteCloudinaryImages(uploadedImages);
+
+    console.error("Create product error:", error);
 
     if (error.code === "23505") {
       return res.status(409).json({
         success: false,
-        message: "A product with this name already exists.",
+        message: "Product slug already exists.",
       });
     }
 
@@ -204,23 +350,15 @@ const createProduct = async (req, res) => {
   }
 };
 
-// PUT /api/products/:id
-// Update product
+// ==========================================
+// UPDATE PRODUCT
+// ==========================================
+
 const updateProduct = async (req, res) => {
+  let uploadedImages = [];
+
   try {
     const { id } = req.params;
-
-    const {
-      name,
-      description = null,
-      price,
-      stock,
-      category,
-      material = null,
-      image_url = null,
-      is_active = true,
-      is_featured = false,
-    } = req.body;
 
     if (!/^\d+$/.test(id)) {
       return res.status(400).json({
@@ -229,48 +367,130 @@ const updateProduct = async (req, res) => {
       });
     }
 
-    if (
-      !name ||
-      !category ||
-      price === undefined ||
-      stock === undefined
-    ) {
-      return res.status(400).json({
+    const existingResult = await pool.query(
+      `SELECT * FROM products WHERE id = $1`,
+      [id]
+    );
+
+    if (existingResult.rows.length === 0) {
+      return res.status(404).json({
         success: false,
-        message: "Name, category, price, and stock are required.",
+        message: "Product not found.",
       });
     }
 
-    if (
-      !Number.isFinite(Number(price)) ||
-      Number(price) < 0 ||
-      !Number.isInteger(Number(stock)) ||
-      Number(stock) < 0
-    ) {
+    const existingProduct = existingResult.rows[0];
+
+    const {
+      name = existingProduct.name,
+      description = existingProduct.description,
+      price = existingProduct.price,
+      stock = existingProduct.stock,
+      category = existingProduct.category,
+      material = existingProduct.material,
+    } = req.body;
+
+    if (typeof name !== "string" || !name.trim() || typeof category !== "string" || !category.trim()) {
       return res.status(400).json({
         success: false,
-        message: "Invalid price or stock value.",
+        message: "Name and category are required.",
       });
     }
 
-    if (
-      typeof is_active !== "boolean" ||
-      typeof is_featured !== "boolean"
-    ) {
+    const parsedPrice = Number(price);
+    const parsedStock = Number(stock);
+
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
       return res.status(400).json({
         success: false,
-        message: "Product status values must be boolean.",
+        message: "Price must be a valid non-negative number.",
+      });
+    }
+
+    if (!Number.isInteger(parsedStock) || parsedStock < 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Stock must be a valid non-negative integer.",
+      });
+    }
+
+    const isFeatured = parseBoolean(
+      req.body.is_featured,
+      existingProduct.is_featured
+    );
+
+    if (isFeatured === null) {
+      return res.status(400).json({
+        success: false,
+        message: "is_featured must be a boolean.",
       });
     }
 
     const slug = generateSlug(name);
+    const oldImages = getProductImages(existingProduct);
 
-    if (!slug) {
+    let keptImages = oldImages;
+
+    if (req.body.existing_images !== undefined) {
+      let keepPublicIds;
+
+      try {
+        keepPublicIds = JSON.parse(req.body.existing_images);
+      } catch {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid existing_images format.",
+        });
+      }
+
+      if (
+        !Array.isArray(keepPublicIds) ||
+        !keepPublicIds.every((imageId) => typeof imageId === "string")
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "existing_images must be an array of public IDs.",
+        });
+      }
+
+      const oldPublicIds = oldImages
+        .map((image) => image.public_id)
+        .filter(Boolean);
+
+      if (
+        keepPublicIds.some((publicId) => !oldPublicIds.includes(publicId)) ||
+        new Set(keepPublicIds).size !== keepPublicIds.length
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid existing image selection.",
+        });
+      }
+
+      keptImages = oldImages.filter((image) =>
+        keepPublicIds.includes(image.public_id)
+      );
+    }
+
+    const newFiles = req.files || [];
+    const totalImages = keptImages.length + newFiles.length;
+
+    if (totalImages > 5) {
       return res.status(400).json({
         success: false,
-        message: "Invalid product name.",
+        message: "A product can have a maximum of 5 images.",
       });
     }
+
+    if (newFiles.length > 0) {
+      uploadedImages = await uploadImagesToCloudinary(newFiles);
+    }
+
+    const finalImages = [...keptImages, ...uploadedImages];
+
+    const imageUrl = finalImages[0]?.url || null;
+    const imagePublicId = finalImages[0]?.public_id || null;
+    const imageGallery = JSON.stringify(finalImages);
 
     const result = await pool.query(
       `UPDATE products
@@ -283,32 +503,37 @@ const updateProduct = async (req, res) => {
          category = $6,
          material = $7,
          image_url = $8,
-         is_active = $9,
-         is_featured = $10,
+         image_public_id = $9,
+         image_gallery = $10::jsonb,
+         is_featured = $11,
          updated_at = NOW()
-       WHERE id = $11
+       WHERE id = $12
        RETURNING *`,
       [
         name.trim(),
         slug,
-        description,
-        Number(price),
-        Number(stock),
-        category.trim(),
-        material,
-        image_url,
-        is_active,
-        is_featured,
+        description || null,
+        parsedPrice,
+        parsedStock,
+        category,
+        material || null,
+        imageUrl,
+        imagePublicId,
+        imageGallery,
+        isFeatured,
         id,
       ]
     );
 
-    if (result.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Product not found.",
-      });
-    }
+    const keptPublicIds = new Set(
+      keptImages.map((image) => image.public_id).filter(Boolean)
+    );
+
+    const removedImages = oldImages.filter(
+      (image) => image.public_id && !keptPublicIds.has(image.public_id)
+    );
+
+    await deleteCloudinaryImages(removedImages);
 
     return res.status(200).json({
       success: true,
@@ -316,12 +541,14 @@ const updateProduct = async (req, res) => {
       product: result.rows[0],
     });
   } catch (error) {
-    console.error("Update product error:", error.message);
+    await deleteCloudinaryImages(uploadedImages);
+
+    console.error("Update product error:", error);
 
     if (error.code === "23505") {
       return res.status(409).json({
         success: false,
-        message: "A product with this name already exists.",
+        message: "Product slug already exists.",
       });
     }
 
@@ -332,8 +559,10 @@ const updateProduct = async (req, res) => {
   }
 };
 
-// DELETE /api/products/:id
-// Soft delete product
+// ==========================================
+// DELETE PRODUCT (SOFT DELETE)
+// ==========================================
+
 const deleteProduct = async (req, res) => {
   try {
     const { id } = req.params;
@@ -350,33 +579,36 @@ const deleteProduct = async (req, res) => {
        SET is_active = FALSE,
            updated_at = NOW()
        WHERE id = $1 AND is_active = TRUE
-       RETURNING id`,
+       RETURNING *`,
       [id]
     );
 
     if (result.rows.length === 0) {
       return res.status(404).json({
         success: false,
-        message: "Product not found or already deleted.",
+        message: "Active product not found.",
       });
     }
 
     return res.status(200).json({
       success: true,
-      message: "Product deleted successfully.",
+      message: "Product archived successfully.",
+      product: result.rows[0],
     });
   } catch (error) {
-    console.error("Delete product error:", error.message);
+    console.error("Delete product error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to delete product.",
+      message: "Failed to archive product.",
     });
   }
 };
 
-// POST /api/products/:id/restore
-// Restore soft-deleted product
+// ==========================================
+// RESTORE PRODUCT
+// ==========================================
+
 const restoreProduct = async (req, res) => {
   try {
     const { id } = req.params;
@@ -393,27 +625,14 @@ const restoreProduct = async (req, res) => {
        SET is_active = TRUE,
            updated_at = NOW()
        WHERE id = $1
-         AND is_active = FALSE
        RETURNING *`,
       [id]
     );
 
-    if (result.rowCount === 0) {
-      const existingProduct = await pool.query(
-        "SELECT id FROM products WHERE id = $1",
-        [id]
-      );
-
-      if (existingProduct.rowCount === 0) {
-        return res.status(404).json({
-          success: false,
-          message: "Product not found.",
-        });
-      }
-
-      return res.status(400).json({
+    if (result.rows.length === 0) {
+      return res.status(404).json({
         success: false,
-        message: "Product is already active.",
+        message: "Product not found.",
       });
     }
 
@@ -423,7 +642,7 @@ const restoreProduct = async (req, res) => {
       product: result.rows[0],
     });
   } catch (error) {
-    console.error("Restore product error:", error.message);
+    console.error("Restore product error:", error);
 
     return res.status(500).json({
       success: false,
@@ -431,6 +650,10 @@ const restoreProduct = async (req, res) => {
     });
   }
 };
+
+// ==========================================
+// EXPORT CONTROLLERS
+// ==========================================
 
 module.exports = {
   getProducts,

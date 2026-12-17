@@ -1,5 +1,7 @@
+
 const express = require("express");
 const router = express.Router();
+const multer = require("multer");
 
 const {
   getProducts,
@@ -16,6 +18,8 @@ const {
   authorizeRoles,
 } = require("../middleware/authMiddleware");
 
+const upload = require("../middleware/uploadMiddleware");
+
 // Public routes
 router.get("/", getProducts);
 
@@ -27,31 +31,7 @@ router.get(
   getAllProducts
 );
 
-// Public route by ID
-router.get("/:id", getProductById);
-
-// Owner and Admin routes
-router.post(
-  "/",
-  authenticateToken,
-  authorizeRoles("owner", "admin"),
-  createProduct
-);
-
-router.put(
-  "/:id",
-  authenticateToken,
-  authorizeRoles("owner", "admin"),
-  updateProduct
-);
-
-router.delete(
-  "/:id",
-  authenticateToken,
-  authorizeRoles("owner", "admin"),
-  deleteProduct
-);
-
+// Restore product
 router.patch(
   "/:id/restore",
   authenticateToken,
@@ -59,6 +39,67 @@ router.patch(
   restoreProduct
 );
 
+// Public product detail
+router.get("/:id", getProductById);
 
+// Create product with up to 5 images
+router.post(
+  "/",
+  authenticateToken,
+  authorizeRoles("owner", "admin"),
+  upload.array("images", 5),
+  createProduct
+);
+
+// Update product with up to 5 images
+router.put(
+  "/:id",
+  authenticateToken,
+  authorizeRoles("owner", "admin"),
+  upload.array("images", 5),
+  updateProduct
+);
+
+// Delete product (soft delete)
+router.delete(
+  "/:id",
+  authenticateToken,
+  authorizeRoles("owner", "admin"),
+  deleteProduct
+);
+
+// Handle upload errors
+router.use((error, req, res, next) => {
+  if (error instanceof multer.MulterError) {
+    if (error.code === "LIMIT_FILE_SIZE") {
+      return res.status(400).json({
+        success: false,
+        message: "Each image must not exceed 5 MB.",
+      });
+    }
+
+    if (
+      error.code === "LIMIT_FILE_COUNT" ||
+      error.code === "LIMIT_UNEXPECTED_FILE"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "You can upload a maximum of 5 images.",
+      });
+    }
+  }
+
+  if (
+    error.message ===
+    "Only JPG, PNG, and WEBP images are allowed."
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: error.message,
+    });
+  }
+
+  return next(error);
+});
 
 module.exports = router;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   FiArrowLeft,
@@ -13,6 +13,8 @@ import AdminLayout from "../../components/admin/AdminLayout";
 import { useAuth } from "../../context/useAuth";
 
 const API_URL = "http://localhost:5001/api";
+const MAX_IMAGES = 5;
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 const initialForm = {
   name: "",
@@ -21,7 +23,6 @@ const initialForm = {
   price: "",
   stock: "",
   material: "",
-  image_url: "",
   is_featured: false,
 };
 
@@ -30,10 +31,23 @@ export default function EditProduct() {
   const navigate = useNavigate();
   const { token } = useAuth();
 
+  const fileInputRef = useRef(null);
+  const previewUrlsRef = useRef([]);
+
   const [formData, setFormData] = useState(initialForm);
+  const [existingImages, setExistingImages] = useState([]);
+  const [newImages, setNewImages] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  // Clean up preview URLs when component unmounts
+  useEffect(() => {
+    return () => {
+      previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
 
   // Fetch product data
   useEffect(() => {
@@ -43,15 +57,12 @@ export default function EditProduct() {
 
     const fetchProduct = async () => {
       try {
-        const response = await fetch(
-          `${API_URL}/products/admin/all`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-            signal: controller.signal,
-          }
-        );
+        const response = await fetch(`${API_URL}/products/admin/all`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          signal: controller.signal,
+        });
 
         const data = await response.json();
 
@@ -67,6 +78,32 @@ export default function EditProduct() {
           throw new Error("Product not found.");
         }
 
+        let gallery = product.image_gallery || [];
+
+        if (typeof gallery === "string") {
+          try {
+            gallery = JSON.parse(gallery);
+          } catch {
+            gallery = [];
+          }
+        }
+
+        if (!Array.isArray(gallery)) {
+          gallery = [];
+        }
+
+        // Fallback for products with an older single image
+        if (gallery.length === 0 && product.image_url) {
+          gallery = [
+            {
+              url: product.image_url,
+              public_id: product.image_public_id || null,
+            },
+          ];
+        }
+
+        setExistingImages(gallery);
+
         setFormData({
           name: product.name || "",
           description: product.description || "",
@@ -74,7 +111,6 @@ export default function EditProduct() {
           price: product.price ?? "",
           stock: product.stock ?? "",
           material: product.material || "",
-          image_url: product.image_url || "",
           is_featured: product.is_featured || false,
         });
       } catch (err) {
@@ -102,6 +138,76 @@ export default function EditProduct() {
     }));
   };
 
+  // Select new images
+  const handleImageChange = (e) => {
+    const selectedFiles = Array.from(e.target.files || []);
+
+    if (selectedFiles.length === 0) return;
+
+    setError("");
+
+    const availableSlots = MAX_IMAGES - existingImages.length - newImages.length;
+
+    if (selectedFiles.length > availableSlots) {
+      setError(
+        `You can only upload ${MAX_IMAGES} images in total. You can add ${availableSlots} more.`
+      );
+      e.target.value = "";
+      return;
+    }
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    for (const file of selectedFiles) {
+      if (!allowedTypes.includes(file.type)) {
+        setError("Only JPG, PNG, and WEBP images are allowed.");
+        e.target.value = "";
+        return;
+      }
+
+      if (file.size > MAX_FILE_SIZE) {
+        setError("Each image must be smaller than 5 MB.");
+        e.target.value = "";
+        return;
+      }
+    }
+
+    const imagesWithPreview = selectedFiles.map((file) => {
+      const preview = URL.createObjectURL(file);
+      previewUrlsRef.current.push(preview);
+
+      return {
+        file,
+        preview,
+      };
+    });
+
+    setNewImages((prev) => [...prev, ...imagesWithPreview]);
+
+    e.target.value = "";
+  };
+
+  // Remove an existing image
+  const handleRemoveExistingImage = (index) => {
+    setExistingImages((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  // Remove a newly selected image
+  const handleRemoveNewImage = (index) => {
+    setNewImages((prev) => {
+      const imageToRemove = prev[index];
+
+      if (imageToRemove) {
+        URL.revokeObjectURL(imageToRemove.preview);
+        previewUrlsRef.current = previewUrlsRef.current.filter(
+          (url) => url !== imageToRemove.preview
+        );
+      }
+
+      return prev.filter((_, i) => i !== index);
+    });
+  };
+
   // Update product
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -122,25 +228,45 @@ export default function EditProduct() {
       return;
     }
 
+    if (existingImages.length + newImages.length > MAX_IMAGES) {
+      setError("A product can have a maximum of 5 images.");
+      return;
+    }
+
+    const payload = new FormData();
+
+    payload.append("name", formData.name.trim());
+    payload.append("description", formData.description.trim());
+    payload.append("category", formData.category);
+    payload.append("price", String(Number(formData.price)));
+    payload.append("stock", String(Number(formData.stock)));
+    payload.append("material", formData.material.trim());
+    payload.append("is_featured", String(formData.is_featured));
+
+    // Send the IDs of existing images that should be kept
+    payload.append(
+      "existing_images",
+      JSON.stringify(
+        existingImages
+          .map((image) => image.public_id)
+          .filter(Boolean)
+      )
+    );
+
+    // Append new images
+    newImages.forEach((image) => {
+      payload.append("images", image.file);
+    });
+
     setSaving(true);
 
     try {
       const response = await fetch(`${API_URL}/products/${id}`, {
         method: "PUT",
         headers: {
-          "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          name: formData.name.trim(),
-          description: formData.description.trim(),
-          category: formData.category,
-          price: Number(formData.price),
-          stock: Number(formData.stock),
-          material: formData.material.trim(),
-          image_url: formData.image_url.trim(),
-          is_featured: formData.is_featured,
-        }),
+        body: payload,
       });
 
       const data = await response.json();
@@ -166,6 +292,8 @@ export default function EditProduct() {
 
   const labelClass =
     "mb-2 block text-sm font-medium text-[#284333]";
+
+  const totalImages = existingImages.length + newImages.length;
 
   if (loading) {
     return (
@@ -379,47 +507,132 @@ export default function EditProduct() {
                 />
               </div>
 
+              {/* Product Images */}
               <div>
-                <label htmlFor="image_url" className={labelClass}>
-                  Image URL
-                </label>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <label className={labelClass}>
+                    Product Images
+                  </label>
 
-                <div className="relative">
-                  <FiImage
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#858779]"
-                    size={18}
-                  />
-                  <input
-                    id="image_url"
-                    name="image_url"
-                    type="url"
-                    value={formData.image_url}
-                    onChange={handleChange}
-                    placeholder="https://example.com/product-image.jpg"
-                    className={`${inputClass} pl-11`}
-                  />
+                  <span className="text-xs text-[#858779]">
+                    {totalImages}/{MAX_IMAGES} images
+                  </span>
                 </div>
 
-                {formData.image_url && (
-                  <div className="mt-4">
-                    <p className="mb-2 text-xs font-medium text-[#858779]">
-                      Image Preview
+                {/* Existing Images */}
+                {existingImages.length > 0 && (
+                  <div className="mb-5">
+                    <p className="mb-3 text-xs font-medium text-[#858779]">
+                      Current Images
                     </p>
-                    <img
-                      src={formData.image_url}
-                      alt="Product preview"
-                      className="h-40 w-40 rounded-lg border border-[#deded3] bg-[#f8f8f4] object-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = "none";
-                      }}
-                      onLoad={(e) => {
-                        e.currentTarget.style.display = "block";
-                      }}
-                    />
+
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+                      {existingImages.map((image, index) => (
+                        <div
+                          key={image.public_id || image.url || index}
+                          className="group relative overflow-hidden rounded-lg border border-[#deded3] bg-[#f8f8f4]"
+                        >
+                          <img
+                            src={image.url}
+                            alt={`Product ${index + 1}`}
+                            className="aspect-square w-full object-cover"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveExistingImage(index)}
+                            className="absolute right-2 top-2 rounded-md bg-red-600 px-2 py-1 text-xs font-medium text-white opacity-100 transition hover:bg-red-700 sm:opacity-0 sm:group-hover:opacity-100"
+                          >
+                            Remove
+                          </button>
+
+                          <span className="absolute bottom-2 left-2 rounded bg-black/60 px-2 py-1 text-[10px] text-white">
+                            Current
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
+                )}
+
+                {/* New Image Previews */}
+                {newImages.length > 0 && (
+                  <div className="mb-5">
+                    <p className="mb-3 text-xs font-medium text-[#858779]">
+                      New Images
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+                      {newImages.map((image, index) => (
+                        <div
+                          key={image.preview}
+                          className="group relative overflow-hidden rounded-lg border border-[#deded3] bg-[#f8f8f4]"
+                        >
+                          <img
+                            src={image.preview}
+                            alt={`New product ${index + 1}`}
+                            className="aspect-square w-full object-cover"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveNewImage(index)}
+                            className="absolute right-2 top-2 rounded-md bg-red-600 px-2 py-1 text-xs font-medium text-white opacity-100 transition hover:bg-red-700 sm:opacity-0 sm:group-hover:opacity-100"
+                          >
+                            Remove
+                          </button>
+
+                          <span className="absolute bottom-2 left-2 rounded bg-[#284d3b] px-2 py-1 text-[10px] text-white">
+                            New
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Upload Button */}
+                {totalImages < MAX_IMAGES && (
+                  <div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      onChange={handleImageChange}
+                      className="hidden"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#deded3] bg-[#fafbf8] px-4 py-8 text-center transition hover:border-[#284d3b] hover:bg-[#f5f7f2]"
+                    >
+                      <FiImage size={25} className="mb-2 text-[#858779]" />
+
+                      <span className="text-sm font-medium text-[#284333]">
+                        Add Product Images
+                      </span>
+
+                      <span className="mt-1 text-xs text-[#858779]">
+                        JPG, PNG, or WEBP. Maximum 5 MB per image.
+                      </span>
+
+                      <span className="mt-1 text-xs text-[#858779]">
+                        You can add {MAX_IMAGES - totalImages} more image(s).
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {totalImages === 0 && (
+                  <p className="mt-3 text-xs text-[#858779]">
+                    No product images selected.
+                  </p>
                 )}
               </div>
 
+              {/* Featured Product */}
               <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#deded3] p-4 transition hover:bg-[#fafbf8]">
                 <input
                   type="checkbox"
@@ -434,6 +647,7 @@ export default function EditProduct() {
                     <FiStar size={16} />
                     Featured Product
                   </span>
+
                   <span className="mt-1 block text-xs text-[#858779]">
                     Highlight this product in your featured collection.
                   </span>
