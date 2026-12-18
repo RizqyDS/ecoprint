@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -10,12 +11,17 @@ import CheckoutProgress from "./components/CheckoutProgress";
 import CheckoutForm from "./components/CheckoutForm";
 import OrderSummary from "./components/OrderSummary";
 
-// Animation variants
+const API_URL = "http://localhost:5001/api";
+
+const formatRupiah = (value) =>
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(value || 0);
+
 const fadeUp = {
-  hidden: {
-    opacity: 0,
-    y: 20,
-  },
+  hidden: { opacity: 0, y: 20 },
   visible: {
     opacity: 1,
     y: 0,
@@ -35,6 +41,25 @@ const staggerContainer = {
   },
 };
 
+const initialFormData = {
+  first_name: "",
+  last_name: "",
+  email: "",
+  phone: "",
+  street_address: "",
+  apartment: "",
+  city: "",
+  state: "",
+  postal_code: "",
+  country: "Indonesia",
+  preferred_dispatch_date: "",
+  need_by_date: "",
+  is_gift: false,
+  gift_note: "",
+  order_notes: "",
+  agreed_to_terms: false,
+};
+
 export default function Checkout() {
   const location = useLocation();
 
@@ -42,7 +67,12 @@ export default function Checkout() {
 
   const [quantity, setQuantity] = useState(initialQuantity || 1);
   const [deliveryMethod, setDeliveryMethod] = useState("standard");
-  const [submitted, setSubmitted] = useState(false);
+
+  const [formData, setFormData] = useState(initialFormData);
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [orderResult, setOrderResult] = useState(null);
 
   if (!product) {
     return (
@@ -50,36 +80,89 @@ export default function Checkout() {
         <Topbar />
         <Navbar />
 
-        <motion.div
-          className="container mx-auto py-20 px-4"
-          variants={fadeUp}
-          initial="hidden"
-          animate="visible"
-        >
+        <div className="container mx-auto py-20 px-4">
           <h1 className="text-2xl font-semibold">
             Checkout data not found
           </h1>
 
-          <Link
-            to="/products"
-            className="underline mt-4 inline-block"
-          >
+          <Link to="/products" className="underline mt-4 inline-block">
             Back to Products
           </Link>
-        </motion.div>
+        </div>
 
         <Footer />
       </main>
     );
   }
 
-  const subtotal = product.price * quantity;
-  const deliveryFee = deliveryMethod === "standard" ? 6 : 0;
+  const subtotal = Number(product.price) * quantity;
+  const deliveryFee = 0;
   const total = subtotal + deliveryFee;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitted(true);
+
+    setErrorMessage("");
+
+    if (!formData.agreed_to_terms) {
+      setErrorMessage("Please agree to the terms and conditions.");
+      return;
+    }
+
+    if (deliveryMethod === "standard") {
+      const requiredFields = [
+        formData.street_address,
+        formData.city,
+        formData.state,
+        formData.postal_code,
+        formData.country,
+      ];
+
+      if (requiredFields.some((value) => !value.trim())) {
+        setErrorMessage("Please complete your delivery address.");
+        return;
+      }
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const payload = {
+        ...formData,
+        delivery_method: deliveryMethod,
+        items: [
+          {
+            product_id: product.id,
+            quantity: Number(quantity),
+          },
+        ],
+      };
+
+      delete payload.agreed_to_terms;
+
+      const response = await fetch(`${API_URL}/orders`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Failed to create order.");
+      }
+
+      setOrderResult(data.order);
+    } catch (error) {
+      console.error("Checkout error:", error);
+      setErrorMessage(
+        error.message || "Something went wrong. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -87,8 +170,8 @@ export default function Checkout() {
       <Topbar />
       <Navbar />
 
-      <main className="bg-primary text-secondary">
-        <div className="container mx-auto px-5 py-12">
+      <main className="bg-primary text-secondary min-h-screen">
+        <div className="container mx-auto px-4 lg:px-8 py-12">
 
           {/* PAGE HEADER */}
           <motion.div
@@ -97,29 +180,21 @@ export default function Checkout() {
             initial="hidden"
             animate="visible"
           >
-            {/* BREADCRUMB */}
             <motion.p
               variants={fadeUp}
               className="text-xs text-gray-500 mb-5"
             >
-              <Link
-                to="/"
-                className="hover:underline transition"
-              >
+              <Link to="/" className="hover:underline">
                 HOME
               </Link>{" "}
               /{" "}
-              <Link
-                to="/products"
-                className="hover:underline transition"
-              >
+              <Link to="/products" className="hover:underline">
                 SHOP
               </Link>{" "}
               / YOUR ORDER
             </motion.p>
 
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-
               <div>
                 <motion.h1
                   variants={fadeUp}
@@ -143,11 +218,9 @@ export default function Checkout() {
               >
                 ♧ Safe & secure checkout
               </motion.p>
-
             </div>
           </motion.div>
 
-          {/* CHECKOUT PROGRESS */}
           <motion.div
             variants={fadeUp}
             initial="hidden"
@@ -157,68 +230,101 @@ export default function Checkout() {
             <CheckoutProgress />
           </motion.div>
 
-          {/* SUBMITTED MESSAGE */}
+          {/* ORDER SUCCESS */}
           <AnimatePresence>
-            {submitted && (
+            {orderResult && (
               <motion.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.35 }}
-                className="bg-green-100 text-green-900 p-4 my-6 text-sm"
+                className="bg-green-100 text-green-900 p-6 my-8"
               >
-                Your checkout information has been validated.
-                Payment integration is not connected yet.
+                <h2 className="text-xl font-semibold mb-2">
+                  Your order has been received!
+                </h2>
+
+                <p className="text-sm">
+                  Thank you for choosing Arkaz.
+                </p>
+
+                <div className="mt-4 space-y-2 text-sm">
+                  <p>
+                    Order number:{" "}
+                    <strong>{orderResult.order_number}</strong>
+                  </p>
+
+                  <p>
+                    Total:{" "}
+                    <strong>
+                      {formatRupiah(orderResult.total)}
+                    </strong>
+                  </p>
+
+                  <p>
+                    Payment status:{" "}
+                    <strong>{orderResult.payment_status}</strong>
+                  </p>
+
+                  <p>
+                    Shipping status:{" "}
+                    <strong>{orderResult.shipping_status}</strong>
+                  </p>
+                </div>
               </motion.div>
             )}
           </AnimatePresence>
 
-          {/* CHECKOUT FORM */}
-          <form onSubmit={handleSubmit}>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-14">
-
-              {/* LEFT COLUMN */}
-              <motion.div
-                className="lg:col-span-2"
-                initial={{ opacity: 0, y: 25 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.65,
-                  ease: "easeOut",
-                  delay: 0.2,
-                }}
-              >
-                <CheckoutForm
-                  product={product}
-                  quantity={quantity}
-                  setQuantity={setQuantity}
-                  deliveryMethod={deliveryMethod}
-                  setDeliveryMethod={setDeliveryMethod}
-                />
-              </motion.div>
-
-              {/* RIGHT COLUMN */}
-              <motion.div
-                className="lg:col-span-1"
-                initial={{ opacity: 0, x: 25 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{
-                  duration: 0.65,
-                  ease: "easeOut",
-                  delay: 0.3,
-                }}
-              >
-                <OrderSummary
-                  product={product}
-                  quantity={quantity}
-                  subtotal={subtotal}
-                  deliveryFee={deliveryFee}
-                  total={total}
-                />
-              </motion.div>
-
+          {/* ERROR MESSAGE */}
+          {errorMessage && (
+            <div
+              role="alert"
+              className="bg-red-100 text-red-800 p-4 my-6 text-sm"
+            >
+              {errorMessage}
             </div>
-          </form>
+          )}
+
+          {/* CHECKOUT FORM */}
+          {!orderResult && (
+            <form onSubmit={handleSubmit}>
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-14">
+
+                <motion.div
+                  className="lg:col-span-2"
+                  initial={{ opacity: 0, y: 25 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.65, ease: "easeOut", delay: 0.2 }}
+                >
+                  <CheckoutForm
+                    product={product}
+                    quantity={quantity}
+                    setQuantity={setQuantity}
+                    deliveryMethod={deliveryMethod}
+                    setDeliveryMethod={setDeliveryMethod}
+                    formData={formData}
+                    setFormData={setFormData}
+                  />
+                </motion.div>
+
+                <motion.div
+                  className="lg:col-span-1"
+                  initial={{ opacity: 0, x: 25 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.65, ease: "easeOut", delay: 0.3 }}
+                >
+                  <OrderSummary
+                    product={product}
+                    quantity={quantity}
+                    subtotal={subtotal}
+                    deliveryFee={deliveryFee}
+                    total={total}
+                    isSubmitting={isSubmitting}
+                  />
+                </motion.div>
+
+              </div>
+            </form>
+          )}
 
         </div>
       </main>
