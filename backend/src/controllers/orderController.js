@@ -478,10 +478,308 @@ const getOrderById = async (req, res) => {
 };
 
 // ==========================================
+// UPDATE ORDER STATUS (ADMIN)
+// ==========================================
+
+const updateOrderStatus = async (req, res) => {
+  let client;
+  let transactionStarted = false;
+
+  try {
+    const { id } = req.params;
+    const { order_status } = req.body;
+
+    // Validate order ID
+    if (!/^\d+$/.test(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order ID.",
+      });
+    }
+
+    // Allowed order statuses
+    const allowedStatuses = [
+      "pending",
+      "confirmed",
+      "processing",
+      "shipped",
+      "completed",
+      "cancelled",
+    ];
+
+    if (!allowedStatuses.includes(order_status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order status.",
+      });
+    }
+
+    client = await pool.connect();
+
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    // Lock order to prevent simultaneous status updates
+    const orderResult = await client.query(
+      `SELECT *
+       FROM orders
+       WHERE id = $1
+       FOR UPDATE`,
+      [id]
+    );
+
+    if (orderResult.rows.length === 0) {
+      const error = new Error("Order not found.");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    const order = orderResult.rows[0];
+    const currentStatus = order.order_status;
+    const inventoryDeducted = order.inventory_deducted;
+
+    // Same status: no inventory adjustment needed
+    if (currentStatus === order_status) {
+      await client.query("COMMIT");
+      transactionStarted = false;
+
+      return res.status(200).json({
+        success: true,
+        message: "Order status is already up to date.",
+        order,
+      });
+    }
+
+    // Validate status transitions
+    const allowedTransitions = {
+      pending: ["confirmed", "cancelled"],
+      confirmed: ["processing", "cancelled"],
+      processing: ["shipped", "cancelled"],
+      shipped: ["completed"],
+      completed: [],
+      cancelled: ["confirmed"],
+    };
+
+    if (!allowedTransitions[currentStatus]?.includes(order_status)) {
+      const error = new Error(
+        `Cannot change order status from ${currentStatus} to ${order_status}.`
+      );
+      error.statusCode = 400;
+      throw error;
+    }
+
+    // Get ordered product quantities
+    const itemsResult = await client.query(
+      `SELECT
+         product_id,
+         SUM(quantity)::INTEGER AS quantity
+       FROM order_items
+       WHERE order_id = $1
+       GROUP BY product_id
+       ORDER BY product_id ASC`,
+      [id]
+    );
+
+    const items = itemsResult.rows;
+
+    // ==========================================
+    // DEDUCT INVENTORY
+    // ==========================================
+    if (
+      order_status === "confirmed" &&
+      !inventoryDeducted
+    ) {
+      // Product references must still exist
+      if (
+        items.length === 0 ||
+        items.some((item) => item.product_id === null)
+      ) {
+        const error = new Error(
+          "Cannot deduct inventory because one or more products are unavailable."
+        );
+        error.statusCode = 400;
+        throw error;
+      }
+
+      // Lock products in ascending ID order
+      const productIds = items.map((item) => item.product_id);
+
+      const productsResult = await client.query(
+        `SELECT id, name, stock
+         FROM products
+         WHERE id = ANY($1::BIGINT[])
+         ORDER BY id ASC
+         FOR UPDATE`,
+        [productIds]
+      );
+
+      const products = new Map(
+        productsResult.rows.map((product) => [
+          String(product.id),
+          product,
+        ])
+      );
+
+      if (products.size !== productIds.length) {
+        const error = new Error(
+          "One or more products could not be found."
+        );
+        error.statusCode = 400;
+        throw error;
+      }
+
+      // Validate stock before deducting anything
+      for (const item of items) {
+        const product = products.get(String(item.product_id));
+
+        if (Number(product.stock) < Number(item.quantity)) {
+          const error = new Error(
+            `Insufficient stock for ${product.name}. Available: ${product.stock}, Required: ${item.quantity}.`
+          );
+          error.statusCode = 400;
+          throw error;
+        }
+      }
+
+      // Deduct stock
+      for (const item of items) {
+        const result = await client.query(
+          `UPDATE products
+           SET
+             stock = stock - $1,
+             updated_at = CURRENT_TIMESTAMP
+           WHERE id = $2
+             AND stock >= $1
+           RETURNING id`,
+          [item.quantity, item.product_id]
+        );
+
+        if (result.rows.length === 0) {
+          const error = new Error(
+            "Stock changed during the operation. Please try again."
+          );
+          error.statusCode = 409;
+          throw error;
+        }
+      }
+
+      // Mark inventory as deducted
+      await client.query(
+        `UPDATE orders
+         SET inventory_deducted = TRUE
+         WHERE id = $1`,
+        [id]
+      );
+    }
+
+    // ==========================================
+    // RESTORE INVENTORY
+    // ==========================================
+    if (
+      order_status === "cancelled" &&
+      inventoryDeducted
+    ) {
+      if (
+        items.length === 0 ||
+        items.some((item) => item.product_id === null)
+      ) {
+        const error = new Error(
+          "Cannot restore inventory because one or more product references are missing."
+        );
+        error.statusCode = 400;
+        throw error;
+      }
+
+      const productIds = items.map((item) => item.product_id);
+
+      // Lock products in ascending ID order
+      const productsResult = await client.query(
+        `SELECT id
+         FROM products
+         WHERE id = ANY($1::BIGINT[])
+         ORDER BY id ASC
+         FOR UPDATE`,
+        [productIds]
+      );
+
+      if (productsResult.rows.length !== productIds.length) {
+        const error = new Error(
+          "Cannot restore inventory because one or more products no longer exist."
+        );
+        error.statusCode = 400;
+        throw error;
+      }
+
+      // Restore stock
+      for (const item of items) {
+        await client.query(
+          `UPDATE products
+           SET
+             stock = stock + $1,
+             updated_at = CURRENT_TIMESTAMP
+           WHERE id = $2`,
+          [item.quantity, item.product_id]
+        );
+      }
+
+      // Mark inventory as restored
+      await client.query(
+        `UPDATE orders
+         SET inventory_deducted = FALSE
+         WHERE id = $1`,
+        [id]
+      );
+    }
+
+    // ==========================================
+    // UPDATE ORDER STATUS
+    // ==========================================
+    const updatedOrderResult = await client.query(
+      `UPDATE orders
+       SET
+         order_status = $1,
+         updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2
+       RETURNING *`,
+      [order_status, id]
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    return res.status(200).json({
+      success: true,
+      message: "Order status and inventory updated successfully.",
+      order: updatedOrderResult.rows[0],
+    });
+
+  } catch (error) {
+    if (client && transactionStarted) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+    }
+
+    console.error("Update order status error:", error);
+
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to update order status.",
+    });
+
+  } finally {
+    if (client) {
+      client.release();
+    }
+  }
+};
+
+
+// ==========================================
 // EXPORT CONTROLLERS
 // ==========================================
 module.exports = {
   createOrder,
   getAllOrders,
   getOrderById,
+  updateOrderStatus,
 };

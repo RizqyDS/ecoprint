@@ -21,6 +21,15 @@ import AdminLayout from "../../components/admin/AdminLayout";
 
 const API_URL = "http://localhost:5001/api";
 
+const ORDER_STATUSES = [
+  "pending",
+  "confirmed",
+  "processing",
+  "shipped",
+  "completed",
+  "cancelled",
+];
+
 export default function AdminOrder() {
   const [orders, setOrders] = useState([]);
 
@@ -33,6 +42,12 @@ export default function AdminOrder() {
 
   // ORDER DETAIL
   const [selectedOrder, setSelectedOrder] = useState(null);
+
+  // UPDATE ORDER STATUS
+  const [newOrderStatus, setNewOrderStatus] = useState("");
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [statusError, setStatusError] = useState("");
 
   // ==========================================
   // FETCH ORDERS
@@ -51,24 +66,19 @@ export default function AdminOrder() {
           );
         }
 
-        const response = await fetch(
-          `${API_URL}/orders/admin/all`,
-          {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json",
-            },
-            signal: controller.signal,
-          }
-        );
+        const response = await fetch(`${API_URL}/orders/admin/all`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          signal: controller.signal,
+        });
 
         const data = await response.json();
 
         if (!response.ok || !data.success) {
-          throw new Error(
-            data.message || "Failed to retrieve orders."
-          );
+          throw new Error(data.message || "Failed to retrieve orders.");
         }
 
         setOrders(data.orders || []);
@@ -77,10 +87,8 @@ export default function AdminOrder() {
         if (error.name === "AbortError") return;
 
         console.error("Fetch orders error:", error);
-
         setErrorMessage(
-          error.message ||
-            "Something went wrong while loading orders."
+          error.message || "Something went wrong while loading orders."
         );
       } finally {
         if (!controller.signal.aborted) {
@@ -91,9 +99,7 @@ export default function AdminOrder() {
 
     fetchOrders();
 
-    return () => {
-      controller.abort();
-    };
+    return () => controller.abort();
   }, []);
 
   // ==========================================
@@ -111,28 +117,22 @@ export default function AdminOrder() {
         throw new Error("Authentication token not found.");
       }
 
-      const response = await fetch(
-        `${API_URL}/orders/admin/all`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
+      const response = await fetch(`${API_URL}/orders/admin/all`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      });
 
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(
-          data.message || "Failed to refresh orders."
-        );
+        throw new Error(data.message || "Failed to refresh orders.");
       }
 
       setOrders(data.orders || []);
 
-      // Keep the currently opened detail synchronized.
       if (selectedOrder) {
         const updatedOrder = (data.orders || []).find(
           (order) => order.id === selectedOrder.id
@@ -145,6 +145,73 @@ export default function AdminOrder() {
       setErrorMessage(error.message);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // ==========================================
+  // UPDATE ORDER STATUS
+  // ==========================================
+
+  const updateOrderStatus = async () => {
+    if (!selectedOrder || !newOrderStatus) return;
+
+    if (newOrderStatus === selectedOrder.order_status) {
+      setStatusError("Please select a different order status.");
+      setStatusMessage("");
+      return;
+    }
+
+    try {
+      setIsUpdatingStatus(true);
+      setStatusError("");
+      setStatusMessage("");
+
+      const token = localStorage.getItem("arkaz-token");
+
+      if (!token) {
+        throw new Error("Authentication token not found.");
+      }
+
+      const response = await fetch(
+        `${API_URL}/orders/${selectedOrder.id}/status`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            order_status: newOrderStatus,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Failed to update order status.");
+      }
+
+      const updatedOrder = {
+        ...selectedOrder,
+        ...data.order,
+        items: selectedOrder.items || [],
+      };
+
+      setOrders((previousOrders) =>
+        previousOrders.map((order) =>
+          order.id === updatedOrder.id ? updatedOrder : order
+        )
+      );
+
+      setSelectedOrder(updatedOrder);
+      setNewOrderStatus(data.order.order_status);
+      setStatusMessage("Order status updated successfully.");
+    } catch (error) {
+      console.error("Update order status error:", error);
+      setStatusError(error.message || "Failed to update order status.");
+    } finally {
+      setIsUpdatingStatus(false);
     }
   };
 
@@ -175,13 +242,8 @@ export default function AdminOrder() {
   ).length;
 
   const totalRevenue = orders
-    .filter(
-      (order) => order.payment_status === "paid"
-    )
-    .reduce(
-      (total, order) => total + Number(order.total || 0),
-      0
-    );
+    .filter((order) => order.payment_status === "paid")
+    .reduce((total, order) => total + Number(order.total || 0), 0);
 
   // ==========================================
   // FORMAT CURRENCY
@@ -276,16 +338,10 @@ export default function AdminOrder() {
       const searchValue = search.toLowerCase();
 
       const customerName =
-        `${order.first_name || ""} ${order.last_name || ""}`
-          .toLowerCase();
+        `${order.first_name || ""} ${order.last_name || ""}`.toLowerCase();
 
-      const orderNumber = (
-        order.order_number || ""
-      ).toLowerCase();
-
-      const email = (
-        order.email || ""
-      ).toLowerCase();
+      const orderNumber = (order.order_number || "").toLowerCase();
+      const email = (order.email || "").toLowerCase();
 
       const matchSearch =
         orderNumber.includes(searchValue) ||
@@ -293,8 +349,7 @@ export default function AdminOrder() {
         email.includes(searchValue);
 
       const matchTab =
-        activeTab === "all" ||
-        order.order_status === activeTab;
+        activeTab === "all" || order.order_status === activeTab;
 
       const matchDelivery =
         deliveryFilter === "all" ||
@@ -332,8 +387,7 @@ export default function AdminOrder() {
       formatDate(order.created_at),
       order.delivery_method,
       (order.items || []).reduce(
-        (total, item) =>
-          total + Number(item.quantity || 0),
+        (total, item) => total + Number(item.quantity || 0),
         0
       ),
       order.subtotal,
@@ -346,9 +400,7 @@ export default function AdminOrder() {
     const csv = [headers, ...rows]
       .map((row) =>
         row
-          .map((value) =>
-            `"${String(value ?? "").replace(/"/g, '""')}"`
-          )
+          .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
           .join(",")
       )
       .join("\n");
@@ -373,10 +425,16 @@ export default function AdminOrder() {
 
   const openOrderDetail = (order) => {
     setSelectedOrder(order);
+    setNewOrderStatus(order.order_status);
+    setStatusMessage("");
+    setStatusError("");
   };
 
   const closeOrderDetail = () => {
     setSelectedOrder(null);
+    setNewOrderStatus("");
+    setStatusMessage("");
+    setStatusError("");
   };
 
   const isGiftOrder =
@@ -421,22 +479,10 @@ export default function AdminOrder() {
   const tabs = [
     { label: "All orders", value: "all", count: totalOrders },
     { label: "Pending", value: "pending", count: pendingOrders },
-    {
-      label: "Processing",
-      value: "processing",
-      count: processingOrders,
-    },
+    { label: "Processing", value: "processing", count: processingOrders },
     { label: "Shipped", value: "shipped", count: shippedOrders },
-    {
-      label: "Completed",
-      value: "completed",
-      count: completedOrders,
-    },
-    {
-      label: "Cancelled",
-      value: "cancelled",
-      count: cancelledOrders,
-    },
+    { label: "Completed", value: "completed", count: completedOrders },
+    { label: "Cancelled", value: "cancelled", count: cancelledOrders },
   ];
 
   // ==========================================
@@ -453,7 +499,6 @@ export default function AdminOrder() {
             <h1 className="text-4xl font-primary text-[#284333]">
               Orders & Bookings
             </h1>
-
             <p className="text-sm text-[#858779] mt-2">
               Every order tells a story. Keep each one moving thoughtfully.
             </p>
@@ -488,13 +533,8 @@ export default function AdminOrder() {
         {/* ERROR MESSAGE */}
         {errorMessage && (
           <div className="bg-red-50 border border-red-200 text-red-700 rounded p-4 text-sm">
-            <p className="font-medium">
-              Unable to load orders
-            </p>
-
-            <p className="mt-1">
-              {errorMessage}
-            </p>
+            <p className="font-medium">Unable to load orders</p>
+            <p className="mt-1">{errorMessage}</p>
           </div>
         )}
 
@@ -509,10 +549,7 @@ export default function AdminOrder() {
                 className="bg-[#fffefa] border border-[#deded3] rounded p-5"
               >
                 <div className="flex justify-between items-center">
-                  <p className="text-xs text-[#858779]">
-                    {item.label}
-                  </p>
-
+                  <p className="text-xs text-[#858779]">{item.label}</p>
                   <Icon size={19} className="text-[#426653]" />
                 </div>
 
@@ -520,9 +557,7 @@ export default function AdminOrder() {
                   {isLoading ? "—" : item.value}
                 </h2>
 
-                <p className="text-xs text-[#858779] mt-2">
-                  {item.note}
-                </p>
+                <p className="text-xs text-[#858779] mt-2">{item.note}</p>
               </div>
             );
           })}
@@ -534,7 +569,6 @@ export default function AdminOrder() {
             <p className="text-sm text-[#d6e1d6]">
               Revenue from paid orders
             </p>
-
             <h2 className="text-3xl mt-2">
               {formatCurrency(totalRevenue)}
             </h2>
@@ -543,9 +577,7 @@ export default function AdminOrder() {
           <div className="flex items-center gap-2 text-sm text-[#d6e1d6]">
             <FiArrowUpRight size={18} />
             <span>
-              {orders.filter(
-                (order) => order.payment_status === "paid"
-              ).length}{" "}
+              {orders.filter((order) => order.payment_status === "paid").length}{" "}
               paid orders
             </span>
           </div>
@@ -576,10 +608,8 @@ export default function AdminOrder() {
 
           {/* SEARCH AND FILTER */}
           <div className="p-5 flex flex-col lg:flex-row gap-3 justify-between">
-
             <div className="flex items-center gap-2 bg-[#f6f5ef] px-3 py-3 rounded w-full lg:max-w-sm">
               <FiSearch className="text-[#858779]" />
-
               <input
                 type="text"
                 value={search}
@@ -603,7 +633,6 @@ export default function AdminOrder() {
           {/* TABLE */}
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left whitespace-nowrap">
-
               <thead className="bg-[#f0f1e9] text-[#858779] text-xs">
                 <tr>
                   <th className="px-5 py-4">Order</th>
@@ -620,10 +649,7 @@ export default function AdminOrder() {
               <tbody>
                 {isLoading ? (
                   <tr>
-                    <td
-                      colSpan="8"
-                      className="text-center py-12 text-[#858779]"
-                    >
+                    <td colSpan="8" className="text-center py-12 text-[#858779]">
                       Loading orders...
                     </td>
                   </tr>
@@ -633,8 +659,7 @@ export default function AdminOrder() {
                       `${order.first_name || ""} ${order.last_name || ""}`.trim();
 
                     const itemCount = (order.items || []).reduce(
-                      (total, item) =>
-                        total + Number(item.quantity || 0),
+                      (total, item) => total + Number(item.quantity || 0),
                       0
                     );
 
@@ -653,7 +678,6 @@ export default function AdminOrder() {
                           <p className="font-medium text-[#284333]">
                             {customerName}
                           </p>
-
                           <p className="text-xs text-[#858779] mt-1">
                             {order.email}
                           </p>
@@ -702,10 +726,7 @@ export default function AdminOrder() {
                   })
                 ) : (
                   <tr>
-                    <td
-                      colSpan="8"
-                      className="text-center py-12 text-[#858779]"
-                    >
+                    <td colSpan="8" className="text-center py-12 text-[#858779]">
                       No orders found.
                     </td>
                   </tr>
@@ -721,10 +742,7 @@ export default function AdminOrder() {
           </div>
         </div>
 
-        {/* ======================================
-            ORDER DETAIL MODAL
-        ====================================== */}
-
+        {/* ORDER DETAIL MODAL */}
         {selectedOrder && (
           <div
             className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-6"
@@ -737,14 +755,10 @@ export default function AdminOrder() {
               {/* MODAL HEADER */}
               <div className="sticky top-0 z-10 bg-[#fffefa] border-b border-[#deded3] px-5 sm:px-7 py-5 flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs text-[#858779]">
-                    Order details
-                  </p>
-
+                  <p className="text-xs text-[#858779]">Order details</p>
                   <h2 className="text-xl sm:text-2xl font-primary text-[#284333] mt-1 break-all">
                     {selectedOrder.order_number}
                   </h2>
-
                   <p className="text-xs text-[#858779] mt-2">
                     Placed on {formatDateTime(selectedOrder.created_at)}
                   </p>
@@ -784,6 +798,60 @@ export default function AdminOrder() {
                     <span className="px-3 py-1.5 rounded text-xs bg-[#f0f1e9] text-[#526354]">
                       Shipping: {getStatusLabel(selectedOrder.shipping_status)}
                     </span>
+                  </div>
+
+                  {/* UPDATE STATUS CONTROL */}
+                  <div className="mt-5 bg-[#f8f7f1] rounded p-4 space-y-3">
+                    <label
+                      htmlFor="order-status"
+                      className="block text-xs font-medium text-[#526354]"
+                    >
+                      Change order status
+                    </label>
+
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      <select
+                        id="order-status"
+                        value={newOrderStatus}
+                        onChange={(e) => {
+                          setNewOrderStatus(e.target.value);
+                          setStatusMessage("");
+                          setStatusError("");
+                        }}
+                        disabled={isUpdatingStatus}
+                        className="flex-1 border border-[#deded3] rounded px-3 py-3 text-sm bg-white text-[#284333] outline-none focus:border-[#426653] disabled:opacity-60"
+                      >
+                        {ORDER_STATUSES.map((status) => (
+                          <option key={status} value={status}>
+                            {getStatusLabel(status)}
+                          </option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={updateOrderStatus}
+                        disabled={
+                          isUpdatingStatus ||
+                          newOrderStatus === selectedOrder.order_status
+                        }
+                        className="bg-[#284d3b] text-white px-6 py-3 rounded text-sm hover:bg-[#365b47] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {isUpdatingStatus ? "Updating..." : "Update Status"}
+                      </button>
+                    </div>
+
+                    {statusMessage && (
+                      <p className="text-xs text-green-700">
+                        {statusMessage}
+                      </p>
+                    )}
+
+                    {statusError && (
+                      <p className="text-xs text-red-600">
+                        {statusError}
+                      </p>
+                    )}
                   </div>
                 </section>
 
@@ -843,10 +911,7 @@ export default function AdminOrder() {
 
                   <div className="bg-[#f8f7f1] rounded p-4 space-y-4">
                     <div>
-                      <p className="text-xs text-[#858779]">
-                        Delivery method
-                      </p>
-
+                      <p className="text-xs text-[#858779]">Delivery method</p>
                       <p className="text-sm text-[#284333] font-medium mt-1">
                         {selectedOrder.delivery_method === "pickup"
                           ? "Studio Pickup"
@@ -859,7 +924,6 @@ export default function AdminOrder() {
                         <p className="text-xs text-[#858779]">
                           Shipping address
                         </p>
-
                         <p className="text-sm text-[#284333] mt-1 leading-6">
                           {[
                             selectedOrder.street_address,
@@ -884,17 +948,13 @@ export default function AdminOrder() {
                         <p className="text-xs text-[#858779]">
                           Preferred dispatch date
                         </p>
-
                         <p className="text-sm text-[#284333] mt-1">
                           {formatDate(selectedOrder.preferred_dispatch_date)}
                         </p>
                       </div>
 
                       <div>
-                        <p className="text-xs text-[#858779]">
-                          Need by date
-                        </p>
-
+                        <p className="text-xs text-[#858779]">Need by date</p>
                         <p className="text-sm text-[#284333] mt-1">
                           {formatDate(selectedOrder.need_by_date)}
                         </p>
@@ -920,9 +980,7 @@ export default function AdminOrder() {
                             <th className="px-4 py-3">Product</th>
                             <th className="px-4 py-3">Price</th>
                             <th className="px-4 py-3">Quantity</th>
-                            <th className="px-4 py-3 text-right">
-                              Subtotal
-                            </th>
+                            <th className="px-4 py-3 text-right">Subtotal</th>
                           </tr>
                         </thead>
 
@@ -937,15 +995,12 @@ export default function AdminOrder() {
                                   {item.product_name || "Product"}
                                 </p>
                               </td>
-
                               <td className="px-4 py-4 text-[#526354]">
                                 {formatCurrency(item.product_price)}
                               </td>
-
                               <td className="px-4 py-4 text-[#526354]">
                                 {item.quantity}
                               </td>
-
                               <td className="px-4 py-4 text-right font-medium text-[#284333]">
                                 {formatCurrency(item.subtotal)}
                               </td>
@@ -994,7 +1049,6 @@ export default function AdminOrder() {
                       <span className="font-semibold text-[#284333]">
                         Total
                       </span>
-
                       <span className="font-semibold text-lg text-[#284333]">
                         {formatCurrency(selectedOrder.total)}
                       </span>
@@ -1017,10 +1071,7 @@ export default function AdminOrder() {
                     </div>
 
                     <div className="bg-[#f8f7f1] rounded p-4">
-                      <p className="text-xs text-[#858779]">
-                        Gift note
-                      </p>
-
+                      <p className="text-xs text-[#858779]">Gift note</p>
                       <p className="text-sm text-[#284333] mt-2 whitespace-pre-wrap">
                         {selectedOrder.gift_note || "No gift note provided."}
                       </p>
@@ -1045,7 +1096,6 @@ export default function AdminOrder() {
                     </div>
                   </section>
                 )}
-
               </div>
 
               {/* MODAL FOOTER */}
@@ -1061,7 +1111,6 @@ export default function AdminOrder() {
             </div>
           </div>
         )}
-
       </div>
     </AdminLayout>
   );

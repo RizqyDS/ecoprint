@@ -5,6 +5,7 @@ const {
   createOrder,
   getAllOrders,
   getOrderById,
+  updateOrderStatus,
 } = require("../controllers/orderController");
 
 const {
@@ -36,6 +37,14 @@ router.get(
   authenticateToken,
   authorizeRoles("owner", "admin"),
   getOrderById
+);
+
+// Update order status (Owner/Admin)
+router.patch(
+  "/:id/status",
+  authenticateToken,
+  authorizeRoles("owner", "admin"),
+  updateOrderStatus
 );
 
 module.exports = router;
