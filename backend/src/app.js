@@ -7,6 +7,7 @@ const authRoutes = require("./routes/authRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const productRoutes = require("./routes/productRoutes");
 const orderRoutes = require("./routes/orderRoutes");
+const stockMovementRoutes = require("./routes/stockMovementRoutes");
 
 const app = express();
 
@@ -56,5 +57,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/products", productRoutes);
 // Order routes
 app.use("/api/orders", orderRoutes);
+// Stock Movement routes
+app.use("/api/stock-movements", stockMovementRoutes);
 
 module.exports = app;
