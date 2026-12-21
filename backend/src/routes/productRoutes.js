@@ -11,6 +11,7 @@ const {
   updateProduct,
   deleteProduct,
   restoreProduct,
+  adjustProductStock,
 } = require("../controllers/productController");
 
 const {
@@ -29,6 +30,14 @@ router.get(
   authenticateToken,
   authorizeRoles("owner", "admin"),
   getAllProducts
+);
+
+// Manual stock adjustment
+router.post(
+  "/:id/stock-adjustment",
+  authenticateToken,
+  authorizeRoles("owner", "admin"),
+  adjustProductStock
 );
 
 // Restore product

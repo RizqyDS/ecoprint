@@ -1,4 +1,3 @@
-
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/useAuth";
 
@@ -15,6 +14,8 @@ import {
   FiSettings,
   FiHelpCircle,
   FiLogOut,
+  FiActivity,
+  FiSliders,
 } from "react-icons/fi";
 
 const navigation = [
@@ -32,6 +33,16 @@ const navigation = [
     icon: LuBoxes,
     label: "Products",
     path: "/admin/products",
+  },
+  {
+    icon: FiActivity,
+    label: "Stock Movements",
+    path: "/admin/stock-movements",
+  },
+  {
+    icon: FiSliders,
+    label: "Inventory Adjustment",
+    path: "/admin/inventory-adjustment",
   },
   {
     icon: FaRegUser,
@@ -91,9 +102,10 @@ export default function AdminSidebar({
           ${isCollapsed ? "lg:w-19" : "lg:w-56"}
 
           w-64
-          ${isMobileOpen
-            ? "translate-x-0"
-            : "-translate-x-full lg:translate-x-0"
+          ${
+            isMobileOpen
+              ? "translate-x-0"
+              : "-translate-x-full lg:translate-x-0"
           }
         `}
       >
@@ -153,9 +165,7 @@ export default function AdminSidebar({
                 onClick={onClose}
                 title={isCollapsed ? item.label : ""}
                 className={({ isActive }) =>
-                  `flex items-center ${
-                    isCollapsed ? "justify-center" : "gap-3"
-                  }
+                  `flex items-center ${isCollapsed ? "justify-center" : "gap-3"}
                   px-3 py-3 rounded transition
                   ${
                     isActive
@@ -167,9 +177,7 @@ export default function AdminSidebar({
                 <Icon size={19} className="shrink-0" />
 
                 {!isCollapsed && (
-                  <span className="whitespace-nowrap">
-                    {item.label}
-                  </span>
+                  <span className="whitespace-nowrap">{item.label}</span>
                 )}
               </NavLink>
             );
@@ -188,9 +196,7 @@ export default function AdminSidebar({
             >
               <FiSettings size={18} className="shrink-0" />
 
-              {!isCollapsed && (
-                <span className="text-sm">Settings</span>
-              )}
+              {!isCollapsed && <span className="text-sm">Settings</span>}
             </button>
 
             <button
@@ -202,9 +208,7 @@ export default function AdminSidebar({
             >
               <FiHelpCircle size={18} className="shrink-0" />
 
-              {!isCollapsed && (
-                <span className="text-sm">Help & support</span>
-              )}
+              {!isCollapsed && <span className="text-sm">Help & support</span>}
             </button>
 
             {/* LOGOUT */}
@@ -219,9 +223,7 @@ export default function AdminSidebar({
             >
               <FiLogOut size={18} className="shrink-0" />
 
-              {!isCollapsed && (
-                <span className="text-sm">Logout</span>
-              )}
+              {!isCollapsed && <span className="text-sm">Logout</span>}
             </button>
           </div>
         </div>

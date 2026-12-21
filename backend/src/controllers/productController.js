@@ -652,6 +652,151 @@ const restoreProduct = async (req, res) => {
 };
 
 // ==========================================
+// ADJUST PRODUCT STOCK
+// ==========================================
+
+const adjustProductStock = async (req, res) => {
+  const { id } = req.params;
+  const { action, quantity, note } = req.body;
+
+  if (!/^\d+$/.test(id)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid product ID.",
+    });
+  }
+
+  if (!["in", "out"].includes(action)) {
+    return res.status(400).json({
+      success: false,
+      message: "Action must be either 'in' or 'out'.",
+    });
+  }
+
+  const parsedQuantity = Number(quantity);
+
+  if (
+    !Number.isSafeInteger(parsedQuantity) ||
+    parsedQuantity <= 0
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Quantity must be a positive integer.",
+    });
+  }
+
+  if (typeof note !== "string" || !note.trim()) {
+    return res.status(400).json({
+      success: false,
+      message: "Adjustment reason is required.",
+    });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // Lock product row to prevent concurrent stock changes
+    const productResult = await client.query(
+      `SELECT id, name, stock
+       FROM products
+       WHERE id = $1
+       FOR UPDATE`,
+      [id]
+    );
+
+    if (productResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+
+      return res.status(404).json({
+        success: false,
+        message: "Product not found.",
+      });
+    }
+
+    const product = productResult.rows[0];
+    const stockBefore = Number(product.stock);
+
+    let stockAfter;
+
+    if (action === "in") {
+      stockAfter = stockBefore + parsedQuantity;
+    } else {
+      if (parsedQuantity > stockBefore) {
+        await client.query("ROLLBACK");
+
+        return res.status(400).json({
+          success: false,
+          message: `Insufficient stock. Available: ${stockBefore}, Required: ${parsedQuantity}.`,
+        });
+      }
+
+      stockAfter = stockBefore - parsedQuantity;
+    }
+
+    // Update product stock
+    const updateResult = await client.query(
+      `UPDATE products
+       SET stock = $1,
+           updated_at = NOW()
+       WHERE id = $2
+       RETURNING *`,
+      [stockAfter, id]
+    );
+
+    // Record stock movement
+    await client.query(
+      `INSERT INTO stock_movements (
+        product_id,
+        product_name,
+        movement_type,
+        quantity,
+        stock_before,
+        stock_after,
+        reference_type,
+        note
+      )
+      VALUES ($1, $2, 'adjustment', $3, $4, $5, 'manual_adjustment', $6)`,
+      [
+        id,
+        product.name,
+        parsedQuantity,
+        stockBefore,
+        stockAfter,
+        `Stock ${action === "in" ? "In" : "Out"}: ${note.trim()}`,
+      ]
+    );
+
+    await client.query("COMMIT");
+
+    return res.status(200).json({
+      success: true,
+      message: "Stock adjusted successfully.",
+      product: updateResult.rows[0],
+      adjustment: {
+        action,
+        quantity: parsedQuantity,
+        stock_before: stockBefore,
+        stock_after: stockAfter,
+        note: note.trim(),
+      },
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+
+    console.error("Adjust product stock error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to adjust product stock.",
+    });
+  } finally {
+    client.release();
+  }
+};
+
+// ==========================================
 // EXPORT CONTROLLERS
 // ==========================================
 
@@ -663,4 +808,5 @@ module.exports = {
   updateProduct,
   deleteProduct,
   restoreProduct,
+  adjustProductStock,
 };

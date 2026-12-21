@@ -24,6 +24,8 @@ import AdminSales from "./pages/admin/AdminSales";
 import Discounts from "./pages/admin/Discounts";
 import AddProduct from "./pages/admin/AddProduct";
 import EditProduct from "./pages/admin/EditProduct";
+import AdminStockMovements from "./pages/admin/AdminStockMovements";
+import AdminInventoryAdjustment from "./pages/admin/AdminInventoryAdjustment";
 
 // Login Page
 import Login from "./pages/auth/Login";
@@ -60,6 +62,14 @@ function App() {
         {/* Owner Only Route */}
         <Route element={<ProtectedRoute allowedRoles={["owner"]} />}>
           <Route path="/admin/discounts" element={<Discounts />} />
+          <Route
+            path="/admin/stock-movements"
+            element={<AdminStockMovements />}
+          />
+          <Route
+            path="/admin/inventory-adjustment"
+            element={<AdminInventoryAdjustment />}
+          />
         </Route>
 
         {/* Unauthorized */}
