@@ -797,6 +797,72 @@ const adjustProductStock = async (req, res) => {
 };
 
 // ==========================================
+// GET INVENTORY OVERVIEW
+// ==========================================
+
+const getInventoryOverview = async (req, res) => {
+  try {
+    const summaryResult = await pool.query(`
+      SELECT
+        COUNT(*)::INTEGER AS total_products,
+        COALESCE(SUM(stock), 0)::INTEGER AS total_stock,
+        COUNT(*) FILTER (WHERE stock > 0 AND stock <= 5)::INTEGER AS low_stock,
+        COUNT(*) FILTER (WHERE stock = 0)::INTEGER AS out_of_stock
+      FROM products
+      WHERE is_active = TRUE
+    `);
+
+    const productsResult = await pool.query(`
+      SELECT
+        id,
+        name,
+        category,
+        stock,
+        image_url,
+        CASE
+          WHEN stock = 0 THEN 'out_of_stock'
+          WHEN stock <= 5 THEN 'low_stock'
+          ELSE 'in_stock'
+        END AS stock_status
+      FROM products
+      WHERE is_active = TRUE
+      ORDER BY stock ASC, name ASC
+    `);
+
+    const movementsResult = await pool.query(`
+      SELECT
+        id,
+        product_id,
+        product_name,
+        movement_type,
+        quantity,
+        stock_before,
+        stock_after,
+        reference_type,
+        note,
+        created_at
+      FROM stock_movements
+      ORDER BY created_at DESC
+      LIMIT 10
+    `);
+
+    return res.status(200).json({
+      success: true,
+      summary: summaryResult.rows[0],
+      products: productsResult.rows,
+      recent_movements: movementsResult.rows,
+    });
+  } catch (error) {
+    console.error("Get inventory overview error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch inventory overview.",
+    });
+  }
+};
+
+// ==========================================
 // EXPORT CONTROLLERS
 // ==========================================
 
@@ -809,4 +875,5 @@ module.exports = {
   deleteProduct,
   restoreProduct,
   adjustProductStock,
+  getInventoryOverview,
 };

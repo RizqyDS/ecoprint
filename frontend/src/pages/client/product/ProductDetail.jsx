@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -7,6 +6,8 @@ import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import Navbar from "../../../components/client/Navbar";
 import Footer from "../../../components/client/Footer";
 import Topbar from "../../../components/client/Topbar";
+
+import { useCart } from "../../../context/useCart";
 
 import rating from "../../../assets/icons/rating.svg";
 
@@ -18,6 +19,8 @@ import {
   FiTruck,
   FiPackage,
   FiFeather,
+  FiShoppingBag,
+  FiCheck,
 } from "react-icons/fi";
 
 const API_URL = "http://localhost:5001/api";
@@ -39,7 +42,11 @@ const materialLabels = {
 
 // FORMAT PRICE
 const formatPrice = (price) => {
-  return `$${Number(price || 0).toLocaleString("en-US")}`;
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(Number(price || 0));
 };
 
 // PRODUCT DESCRIPTION
@@ -86,6 +93,8 @@ export default function ProductDetail() {
   const navigate = useNavigate();
   const shouldReduceMotion = useReducedMotion();
 
+  const { addToCart } = useCart();
+
   const [product, setProduct] = useState(null);
   const [relatedProducts, setRelatedProducts] = useState([]);
 
@@ -97,6 +106,8 @@ export default function ProductDetail() {
 
   const [quantity, setQuantity] = useState(1);
   const [openAccordion, setOpenAccordion] = useState("materials");
+
+  const [cartMessage, setCartMessage] = useState("");
 
   // FETCH PRODUCT AND RELATED PRODUCTS
   useEffect(() => {
@@ -129,6 +140,7 @@ export default function ProductDetail() {
         setProduct(currentProduct);
         setQuantity(1);
         setSelectedImage(null);
+        setCartMessage("");
 
         // RELATED PRODUCTS
         if (productsResponse.ok) {
@@ -234,6 +246,8 @@ export default function ProductDetail() {
     ? product.product_type.replaceAll("-", " ")
     : "";
 
+  const stock = Number(product.stock) || 0;
+
   // QUANTITY
   const decreaseQuantity = () => {
     setQuantity((prev) => Math.max(1, prev - 1));
@@ -241,20 +255,29 @@ export default function ProductDetail() {
 
   const increaseQuantity = () => {
     setQuantity((prev) =>
-      Math.min(Number(product.stock), prev + 1)
+      Math.min(stock, prev + 1)
     );
+  };
+
+  // ADD TO CART
+  const handleAddToCart = () => {
+    if (stock <= 0) return;
+
+    addToCart(product, quantity);
+
+    setCartMessage(`${product.name} added to your cart.`);
+
+    window.setTimeout(() => {
+      setCartMessage("");
+    }, 3000);
   };
 
   // ORDER
   const handleOrder = () => {
-    if (Number(product.stock) <= 0) return;
+    if (stock <= 0) return;
 
-    navigate("/checkout", {
-      state: {
-        product,
-        quantity,
-      },
-    });
+    addToCart(product, quantity);
+    navigate("/cart");
   };
 
   // ACCORDION
@@ -568,23 +591,21 @@ export default function ProductDetail() {
               <div className="flex items-center gap-2 mt-5">
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    product.stock > 0
+                    stock > 0
                       ? "bg-[#426653]"
                       : "bg-red-500"
                   }`}
                 />
 
                 <p className="text-[11px] text-[#526354]">
-                  {product.stock > 0
-                    ? `In stock · only ${product.stock} pieces in this batch`
+                  {stock > 0
+                    ? `In stock · only ${stock} pieces in this batch`
                     : "Currently out of stock"}
                 </p>
               </div>
 
-              {/* QUANTITY AND ORDER */}
-              <div className="grid grid-cols-[auto_1fr] gap-2 mt-5">
-
-                {/* QUANTITY */}
+              {/* QUANTITY */}
+              <div className="flex items-center gap-2 mt-5">
                 <div className="flex items-center border border-[#deded3]">
                   <motion.button
                     type="button"
@@ -606,7 +627,7 @@ export default function ProductDetail() {
                   <motion.button
                     type="button"
                     onClick={increaseQuantity}
-                    disabled={quantity >= product.stock}
+                    disabled={quantity >= stock}
                     whileTap={
                       shouldReduceMotion ? {} : { scale: 0.9 }
                     }
@@ -617,34 +638,85 @@ export default function ProductDetail() {
                   </motion.button>
                 </div>
 
-                {/* ORDER BUTTON */}
-                <motion.button
-                  type="button"
-                  onClick={handleOrder}
-                  disabled={product.stock <= 0}
-                  whileHover={
-                    shouldReduceMotion || product.stock <= 0
-                      ? {}
-                      : { scale: 1.02 }
-                  }
-                  whileTap={
-                    shouldReduceMotion || product.stock <= 0
-                      ? {}
-                      : { scale: 0.98 }
-                  }
-                  className="flex items-center justify-center gap-3 bg-secondary text-white px-4 py-3 text-xs hover:bg-[#365b47] transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  {product.stock > 0
-                    ? `Reserve & order · ${formatPrice(
-                        product.price * quantity
-                      )}`
-                    : "Out of stock"}
-
-                  {product.stock > 0 && (
-                    <FiArrowUpRight size={16} />
-                  )}
-                </motion.button>
+                <span className="text-[10px] text-[#858779]">
+                  Quantity
+                </span>
               </div>
+
+              {/* ADD TO CART BUTTON */}
+              <motion.button
+                type="button"
+                onClick={handleAddToCart}
+                disabled={stock <= 0}
+                whileHover={
+                  shouldReduceMotion || stock <= 0
+                    ? {}
+                    : { scale: 1.02 }
+                }
+                whileTap={
+                  shouldReduceMotion || stock <= 0
+                    ? {}
+                    : { scale: 0.98 }
+                }
+                className="w-full flex items-center justify-center gap-3 border border-secondary text-secondary px-4 py-3 mt-3 text-xs hover:bg-[#ebe9df] transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <FiShoppingBag size={16} />
+
+                {stock > 0 ? "Add to cart" : "Out of stock"}
+              </motion.button>
+
+              {/* ADD TO CART FEEDBACK */}
+              <AnimatePresence>
+                {cartMessage && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -5 }}
+                    className="flex items-center justify-between gap-3 mt-3 p-3 bg-[#e7eee6] text-[#284333]"
+                  >
+                    <div className="flex items-center gap-2 text-xs">
+                      <FiCheck size={15} />
+                      <span>{cartMessage}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => navigate("/cart")}
+                      className="text-[10px] underline whitespace-nowrap"
+                    >
+                      View cart
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* RESERVE & ORDER BUTTON */}
+              <motion.button
+                type="button"
+                onClick={handleOrder}
+                disabled={stock <= 0}
+                whileHover={
+                  shouldReduceMotion || stock <= 0
+                    ? {}
+                    : { scale: 1.02 }
+                }
+                whileTap={
+                  shouldReduceMotion || stock <= 0
+                    ? {}
+                    : { scale: 0.98 }
+                }
+                className="w-full flex items-center justify-center gap-3 bg-secondary text-white px-4 py-3 mt-3 text-xs hover:bg-[#365b47] transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {stock > 0
+                  ? `Reserve & order · ${formatPrice(
+                      Number(product.price) * quantity
+                    )}`
+                  : "Out of stock"}
+
+                {stock > 0 && (
+                  <FiArrowUpRight size={16} />
+                )}
+              </motion.button>
 
               {/* RESERVATION NOTE */}
               <p className="text-[10px] text-[#858779] mt-4">
@@ -658,11 +730,11 @@ export default function ProductDetail() {
                 {[
                   {
                     icon: <FiTruck size={15} className="text-secondary" />,
-                    text: "Ships in 2–3 business days · $6 standard delivery",
+                    text: "Ships in 2–3 business days · Standard delivery available",
                   },
                   {
                     icon: <FiPackage size={15} className="text-secondary" />,
-                    text: "Free shipping on orders $120+",
+                    text: "Shipping fee calculated at checkout",
                   },
                   {
                     icon: <FiFeather size={15} className="text-secondary" />,

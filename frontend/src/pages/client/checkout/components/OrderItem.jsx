@@ -1,15 +1,34 @@
+
+const formatRupiah = (value) =>
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(value || 0);
+
+function getProductImage(product) {
+  return (
+    product.image_url ||
+    (Array.isArray(product.image_gallery)
+      ? product.image_gallery[0]?.url || product.image_gallery[0]
+      : null) ||
+    product.image ||
+    "/placeholder.png"
+  );
+}
+
 export default function OrderItem({
   product,
   quantity,
-  setQuantity,
+  onQuantityChange,
 }) {
   const decrease = () => {
-    setQuantity((prev) => Math.max(1, prev - 1));
+    onQuantityChange(Math.max(1, quantity - 1));
   };
 
   const increase = () => {
-    setQuantity((prev) =>
-      Math.min(product.stock, prev + 1)
+    onQuantityChange(
+      Math.min(Number(product.stock), quantity + 1)
     );
   };
 
@@ -17,7 +36,7 @@ export default function OrderItem({
     <div className="border border-gray-300 bg-white p-4 flex gap-4 items-center">
 
       <img
-        src={product.image}
+        src={getProductImage(product)}
         alt={product.name}
         className="w-20 h-20 object-cover"
       />
@@ -28,7 +47,7 @@ export default function OrderItem({
         </h3>
 
         <p className="text-xs text-gray-500 mt-1">
-          {product.material}
+          {product.material || "Botanical product"}
         </p>
 
         <div className="flex items-center gap-3 mt-3">
@@ -49,7 +68,7 @@ export default function OrderItem({
             <button
               type="button"
               onClick={increase}
-              disabled={quantity >= product.stock}
+              disabled={quantity >= Number(product.stock)}
               className="px-3 py-1 disabled:opacity-40"
             >
               +
@@ -63,9 +82,8 @@ export default function OrderItem({
       </div>
 
       <p className="text-sm font-medium whitespace-nowrap">
-        ${(product.price * quantity).toFixed(2)}
+        {formatRupiah(Number(product.price) * quantity)}
       </p>
-
     </div>
   );
 }

@@ -14,6 +14,7 @@ import Journal from "./pages/client/Journal";
 import Story from "./pages/client/Story";
 import Process from "./pages/client/Process";
 import Checkout from "./pages/client/checkout/Checkout";
+import Cart from "./pages/client/Cart";
 
 // Admin Pages
 import Dashboard from "./pages/admin/Dashboard";
@@ -26,6 +27,8 @@ import AddProduct from "./pages/admin/AddProduct";
 import EditProduct from "./pages/admin/EditProduct";
 import AdminStockMovements from "./pages/admin/AdminStockMovements";
 import AdminInventoryAdjustment from "./pages/admin/AdminInventoryAdjustment";
+import AdminInventoryOverview from "./pages/admin/AdminInventoryOverview";
+import AdminSettings from "./pages/admin/AdminSettings";
 
 // Login Page
 import Login from "./pages/auth/Login";
@@ -42,6 +45,7 @@ function App() {
         <Route path="/journal" element={<Journal />} />
         <Route path="/story" element={<Story />} />
         <Route path="/process" element={<Process />} />
+        <Route path="/cart" element={<Cart />} />
 
         {/* Login Route */}
         <Route path="/login" element={<Login />} />
@@ -62,15 +66,12 @@ function App() {
         {/* Owner Only Route */}
         <Route element={<ProtectedRoute allowedRoles={["owner"]} />}>
           <Route path="/admin/discounts" element={<Discounts />} />
-          <Route
-            path="/admin/stock-movements"
-            element={<AdminStockMovements />}
-          />
-          <Route
-            path="/admin/inventory-adjustment"
-            element={<AdminInventoryAdjustment />}
-          />
+          <Route path="/admin/stock-movements" element={<AdminStockMovements />} />
+          <Route path="/admin/inventory-adjustment" element={<AdminInventoryAdjustment />} />
+          <Route path="/admin/inventory-overview" element={<AdminInventoryOverview />} />
+          <Route path="/admin/settings" element={<AdminSettings />} />
         </Route>
+        
 
         {/* Unauthorized */}
         <Route

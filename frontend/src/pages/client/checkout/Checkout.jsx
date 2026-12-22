@@ -1,11 +1,13 @@
 
 import { useState } from "react";
-import { useLocation, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 
 import Topbar from "../../../components/client/Topbar";
 import Navbar from "../../../components/client/Navbar";
 import Footer from "../../../components/client/Footer";
+
+import { useCart } from "../../../context/useCart";
 
 import CheckoutProgress from "./components/CheckoutProgress";
 import CheckoutForm from "./components/CheckoutForm";
@@ -61,41 +63,26 @@ const initialFormData = {
 };
 
 export default function Checkout() {
-  const location = useLocation();
+  const {
+    cartItems,
+    updateQuantity,
+    clearCart,
+  } = useCart();
 
-  const { product, quantity: initialQuantity } = location.state || {};
-
-  const [quantity, setQuantity] = useState(initialQuantity || 1);
   const [deliveryMethod, setDeliveryMethod] = useState("standard");
-
   const [formData, setFormData] = useState(initialFormData);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [orderResult, setOrderResult] = useState(null);
 
-  if (!product) {
-    return (
-      <main className="bg-primary text-secondary min-h-screen">
-        <Topbar />
-        <Navbar />
+  const subtotal = cartItems.reduce(
+    (total, item) =>
+      total + Number(item.price || 0) * Number(item.quantity || 0),
+    0
+  );
 
-        <div className="container mx-auto py-20 px-4">
-          <h1 className="text-2xl font-semibold">
-            Checkout data not found
-          </h1>
-
-          <Link to="/products" className="underline mt-4 inline-block">
-            Back to Products
-          </Link>
-        </div>
-
-        <Footer />
-      </main>
-    );
-  }
-
-  const subtotal = Number(product.price) * quantity;
+  // Ongkir dikonfirmasi admin setelah pesanan masuk.
   const deliveryFee = 0;
   const total = subtotal + deliveryFee;
 
@@ -103,6 +90,11 @@ export default function Checkout() {
     e.preventDefault();
 
     setErrorMessage("");
+
+    if (!cartItems.length) {
+      setErrorMessage("Your shopping cart is empty.");
+      return;
+    }
 
     if (!formData.agreed_to_terms) {
       setErrorMessage("Please agree to the terms and conditions.");
@@ -118,10 +110,25 @@ export default function Checkout() {
         formData.country,
       ];
 
-      if (requiredFields.some((value) => !value.trim())) {
+      if (requiredFields.some((value) => !String(value || "").trim())) {
         setErrorMessage("Please complete your delivery address.");
         return;
       }
+    }
+
+    // Validasi stok sebelum mengirim pesanan.
+    const invalidItem = cartItems.find(
+      (item) =>
+        !Number.isInteger(Number(item.quantity)) ||
+        Number(item.quantity) < 1 ||
+        Number(item.quantity) > Number(item.stock)
+    );
+
+    if (invalidItem) {
+      setErrorMessage(
+        `Invalid quantity for ${invalidItem.name}. Available stock: ${invalidItem.stock}.`
+      );
+      return;
     }
 
     setIsSubmitting(true);
@@ -130,12 +137,10 @@ export default function Checkout() {
       const payload = {
         ...formData,
         delivery_method: deliveryMethod,
-        items: [
-          {
-            product_id: product.id,
-            quantity: Number(quantity),
-          },
-        ],
+        items: cartItems.map((item) => ({
+          product_id: item.id,
+          quantity: Number(item.quantity),
+        })),
       };
 
       delete payload.agreed_to_terms;
@@ -154,9 +159,12 @@ export default function Checkout() {
         throw new Error(data.message || "Failed to create order.");
       }
 
+      // Kosongkan cart hanya setelah pesanan berhasil dibuat.
       setOrderResult(data.order);
+      clearCart();
     } catch (error) {
       console.error("Checkout error:", error);
+
       setErrorMessage(
         error.message || "Something went wrong. Please try again."
       );
@@ -164,6 +172,34 @@ export default function Checkout() {
       setIsSubmitting(false);
     }
   };
+
+  if (!cartItems.length && !orderResult) {
+    return (
+      <main className="bg-primary text-secondary min-h-screen">
+        <Topbar />
+        <Navbar />
+
+        <div className="container mx-auto py-20 px-4 text-center">
+          <h1 className="text-3xl font-primary">
+            Your cart is empty.
+          </h1>
+
+          <p className="text-sm text-gray-500 mt-3">
+            Add something beautiful before checking out.
+          </p>
+
+          <Link
+            to="/cart"
+            className="inline-block mt-6 underline"
+          >
+            Back to Cart
+          </Link>
+        </div>
+
+        <Footer />
+      </main>
+    );
+  }
 
   return (
     <>
@@ -207,8 +243,8 @@ export default function Checkout() {
                   variants={fadeUp}
                   className="text-sm text-gray-500 mt-3"
                 >
-                  A few details, and your little piece of nature
-                  will be on its way.
+                  A few details, and your little pieces of nature
+                  will be on their way.
                 </motion.p>
               </div>
 
@@ -270,6 +306,13 @@ export default function Checkout() {
                     <strong>{orderResult.shipping_status}</strong>
                   </p>
                 </div>
+
+                <Link
+                  to="/products"
+                  className="inline-block mt-6 underline text-sm"
+                >
+                  Continue shopping
+                </Link>
               </motion.div>
             )}
           </AnimatePresence>
@@ -293,12 +336,15 @@ export default function Checkout() {
                   className="lg:col-span-2"
                   initial={{ opacity: 0, y: 25 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.65, ease: "easeOut", delay: 0.2 }}
+                  transition={{
+                    duration: 0.65,
+                    ease: "easeOut",
+                    delay: 0.2,
+                  }}
                 >
                   <CheckoutForm
-                    product={product}
-                    quantity={quantity}
-                    setQuantity={setQuantity}
+                    cartItems={cartItems}
+                    updateQuantity={updateQuantity}
                     deliveryMethod={deliveryMethod}
                     setDeliveryMethod={setDeliveryMethod}
                     formData={formData}
@@ -310,14 +356,18 @@ export default function Checkout() {
                   className="lg:col-span-1"
                   initial={{ opacity: 0, x: 25 }}
                   animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.65, ease: "easeOut", delay: 0.3 }}
+                  transition={{
+                    duration: 0.65,
+                    ease: "easeOut",
+                    delay: 0.3,
+                  }}
                 >
                   <OrderSummary
-                    product={product}
-                    quantity={quantity}
+                    cartItems={cartItems}
                     subtotal={subtotal}
                     deliveryFee={deliveryFee}
                     total={total}
+                    deliveryMethod={deliveryMethod}
                     isSubmitting={isSubmitting}
                   />
                 </motion.div>

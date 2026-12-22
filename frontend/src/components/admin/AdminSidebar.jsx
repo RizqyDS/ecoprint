@@ -16,6 +16,7 @@ import {
   FiLogOut,
   FiActivity,
   FiSliders,
+  FiBarChart2,
 } from "react-icons/fi";
 
 const navigation = [
@@ -23,6 +24,11 @@ const navigation = [
     icon: RxDashboard,
     label: "Overview",
     path: "/admin",
+  },
+  {
+    icon: FiBarChart2,
+    label: "Inventory Overview",
+    path: "/admin/inventory-overview",
   },
   {
     icon: PiShoppingCart,
@@ -187,17 +193,24 @@ export default function AdminSidebar({
         {/* BOTTOM SECTION */}
         <div className="mt-auto pt-8">
           <div className="border-t border-white/20 pt-5 space-y-2">
-            <button
-              type="button"
+            <NavLink
+              to="/admin/settings"
+              onClick={onClose}
               title={isCollapsed ? "Settings" : ""}
-              className={`w-full flex items-center ${
-                isCollapsed ? "justify-center" : "gap-3"
-              } px-3 py-3 text-gray-300 hover:bg-[#365b47] rounded transition`}
+              className={({ isActive }) =>
+                `w-full flex items-center ${
+                  isCollapsed ? "justify-center" : "gap-3"
+                } px-3 py-3 rounded transition ${
+                  isActive
+                    ? "bg-[#426653] text-white"
+                    : "text-gray-300 hover:bg-[#365b47]"
+                }`
+              }
             >
               <FiSettings size={18} className="shrink-0" />
 
               {!isCollapsed && <span className="text-sm">Settings</span>}
-            </button>
+            </NavLink>
 
             <button
               type="button"

@@ -1,17 +1,17 @@
+const formatPrice = (price) =>
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(Number(price || 0));
+
 function ProductFilter({
-  selectedProducts,
-  setSelectedProducts,
   selectedMaterials,
   setSelectedMaterials,
   priceRange,
   setPriceRange,
+  maxPrice = 0,
 }) {
-  const productTypes = [
-    { label: "Scarves", value: "scarves" },
-    { label: "Bags & Accessories", value: "bags-accessories" },
-    { label: "Home Textiles", value: "home-textiles" },
-  ];
-
   const materials = [
     { label: "Silk", value: "silk" },
     { label: "Linen", value: "linen" },
@@ -19,13 +19,19 @@ function ProductFilter({
     { label: "Handmade Paper", value: "handmade-paper" },
   ];
 
-  const handleCheckbox = (value, selected, setSelected) => {
-    if (selected.includes(value)) {
-      setSelected(selected.filter((item) => item !== value));
+  const safeMaxPrice = Math.max(Number(maxPrice) || 0, 1);
+
+  const handleCheckbox = (value) => {
+    if (selectedMaterials.includes(value)) {
+      setSelectedMaterials(selectedMaterials.filter((item) => item !== value));
     } else {
-      setSelected([...selected, value]);
+      setSelectedMaterials([...selectedMaterials, value]);
     }
   };
+
+  const minPosition = (priceRange.min / safeMaxPrice) * 100;
+
+  const maxPosition = (priceRange.max / safeMaxPrice) * 100;
 
   return (
     <aside className="w-full md:w-64 shrink-0">
@@ -35,43 +41,16 @@ function ProductFilter({
         <button
           type="button"
           onClick={() => {
-            setSelectedProducts([]);
             setSelectedMaterials([]);
-            setPriceRange({ min: 0, max: 100 });
+            setPriceRange({
+              min: 0,
+              max: Number(maxPrice) || 0,
+            });
           }}
           className="text-sm underline text-gray-500 cursor-pointer"
         >
           Clear All
         </button>
-      </div>
-
-      {/* PRODUCT FILTER */}
-      <div className="border-b border-gray-300 pb-6 mb-6">
-        <h3 className="font-semibold mb-4">Product</h3>
-
-        <div className="flex flex-col gap-3">
-          {productTypes.map((item) => (
-            <label
-              key={item.value}
-              className="flex items-center gap-3 text-sm cursor-pointer"
-            >
-              <input
-                type="checkbox"
-                checked={selectedProducts.includes(item.value)}
-                onChange={() =>
-                  handleCheckbox(
-                    item.value,
-                    selectedProducts,
-                    setSelectedProducts,
-                  )
-                }
-                className="w-4 h-4 accent-black"
-              />
-
-              {item.label}
-            </label>
-          ))}
-        </div>
       </div>
 
       {/* MATERIAL FILTER */}
@@ -87,13 +66,7 @@ function ProductFilter({
               <input
                 type="checkbox"
                 checked={selectedMaterials.includes(item.value)}
-                onChange={() =>
-                  handleCheckbox(
-                    item.value,
-                    selectedMaterials,
-                    setSelectedMaterials,
-                  )
-                }
+                onChange={() => handleCheckbox(item.value)}
                 className="w-4 h-4 accent-black"
               />
 
@@ -107,21 +80,19 @@ function ProductFilter({
       <div className="pb-6">
         <h3 className="font-semibold mb-5">Price Range</h3>
 
-        <div className="flex justify-between text-sm mb-4">
-          <span>${priceRange.min}</span>
-          <span>${priceRange.max}</span>
+        <div className="flex justify-between gap-2 text-xs mb-4">
+          <span>{formatPrice(priceRange.min)}</span>
+          <span>{formatPrice(priceRange.max)}</span>
         </div>
 
         <div className="relative h-6 flex items-center">
-          {/* TRACK */}
           <div className="absolute w-full h-1 rounded-full bg-gray-300" />
 
-          {/* ACTIVE TRACK */}
           <div
             className="absolute h-1 rounded-full bg-black"
             style={{
-              left: `${(priceRange.min / 100) * 100}%`,
-              right: `${100 - (priceRange.max / 100) * 100}%`,
+              left: `${minPosition}%`,
+              right: `${100 - maxPosition}%`,
             }}
           />
 
@@ -129,14 +100,14 @@ function ProductFilter({
           <input
             type="range"
             min="0"
-            max="100"
-            step="1"
+            max={safeMaxPrice}
+            step="1000"
             value={priceRange.min}
             onChange={(e) =>
-              setPriceRange({
-                ...priceRange,
-                min: Math.min(Number(e.target.value), priceRange.max),
-              })
+              setPriceRange((prev) => ({
+                ...prev,
+                min: Math.min(Number(e.target.value), prev.max),
+              }))
             }
             className="range-input"
           />
@@ -145,14 +116,14 @@ function ProductFilter({
           <input
             type="range"
             min="0"
-            max="100"
-            step="1"
+            max={safeMaxPrice}
+            step="1000"
             value={priceRange.max}
             onChange={(e) =>
-              setPriceRange({
-                ...priceRange,
-                max: Math.max(Number(e.target.value), priceRange.min),
-              })
+              setPriceRange((prev) => ({
+                ...prev,
+                max: Math.max(Number(e.target.value), prev.min),
+              }))
             }
             className="range-input"
           />

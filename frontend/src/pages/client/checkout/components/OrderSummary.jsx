@@ -1,3 +1,4 @@
+
 const formatRupiah = (value) =>
   new Intl.NumberFormat("id-ID", {
     style: "currency",
@@ -5,57 +6,82 @@ const formatRupiah = (value) =>
     maximumFractionDigits: 0,
   }).format(value || 0);
 
-export default function OrderSummary({
-  product,
-  quantity,
-  subtotal,
-  deliveryFee,
-  total,
-  isSubmitting = false,
-}) {
-  const productImage =
+function getProductImage(product) {
+  return (
     product.image_url ||
     (Array.isArray(product.image_gallery)
       ? product.image_gallery[0]?.url || product.image_gallery[0]
-      : product.image) ||
-    "/placeholder.png";
+      : null) ||
+    product.image ||
+    "/placeholder.png"
+  );
+}
 
-  const isStandardDelivery = deliveryFee === 0;
+export default function OrderSummary({
+  cartItems,
+  subtotal,
+  total,
+  deliveryMethod,
+  isSubmitting = false,
+}) {
+  const isStandardDelivery = deliveryMethod === "standard";
 
   return (
     <aside className="bg-[#eae5d8] p-6 lg:sticky lg:top-6">
 
       <h2 className="text-2xl font-primary mb-6">
-        Your little piece of nature.
+        Your little pieces of nature.
       </h2>
 
       {/* PRODUCT SUMMARY */}
-      <div className="flex gap-4 pb-6 border-b border-gray-300">
+      <div className="space-y-5 pb-6 border-b border-gray-300">
+        {cartItems.map((item) => (
+          <div
+            key={item.id}
+            className="flex gap-4"
+          >
+            <img
+              src={getProductImage(item)}
+              alt={item.name}
+              className="w-20 h-20 object-cover"
+            />
 
-        <img
-          src={productImage}
-          alt={product.name}
-          className="w-20 h-20 object-cover"
-        />
+            <div className="flex-1 min-w-0">
+              <h3 className="text-sm font-medium">
+                {item.name}
+              </h3>
 
-        <div className="flex-1 min-w-0">
-          <h3 className="text-sm font-medium">
-            {product.name}
-          </h3>
+              <p className="text-xs text-gray-500 mt-2 capitalize">
+                {item.material || "Botanical product"}
+              </p>
 
-          <p className="text-xs text-gray-500 mt-2 capitalize">
-            {product.material || "Botanical product"}
-          </p>
+              <p className="text-xs mt-2">
+                Qty: {item.quantity}
+              </p>
 
-          <p className="text-xs mt-2">
-            Qty: {quantity} · {formatRupiah(subtotal)}
-          </p>
-        </div>
-
+              <p className="text-xs font-medium mt-1">
+                {formatRupiah(
+                  Number(item.price || 0) * Number(item.quantity || 0)
+                )}
+              </p>
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* PRICE DETAILS */}
       <div className="space-y-4 py-6 border-b border-gray-300 text-sm">
+
+        <div className="flex justify-between gap-4">
+          <span className="text-gray-500">Items</span>
+          <span>
+            {cartItems.reduce(
+              (sum, item) => sum + Number(item.quantity || 0),
+              0
+            )}{" "}
+            items
+          </span>
+        </div>
 
         <div className="flex justify-between gap-4">
           <span className="text-gray-500">Subtotal</span>
@@ -76,7 +102,6 @@ export default function OrderSummary({
           <span className="text-gray-500">Tax</span>
           <span>Included</span>
         </div>
-
       </div>
 
       {/* TOTAL */}
@@ -114,7 +139,7 @@ export default function OrderSummary({
       {/* SUBMIT BUTTON */}
       <button
         type="submit"
-        disabled={isSubmitting}
+        disabled={isSubmitting || cartItems.length === 0}
         className="w-full bg-[#284d3b] text-white py-4 text-sm hover:bg-[#1d3c2d] transition disabled:opacity-60 disabled:cursor-not-allowed"
       >
         {isSubmitting
@@ -167,7 +192,6 @@ export default function OrderSummary({
         </div>
 
       </div>
-
     </aside>
   );
 }

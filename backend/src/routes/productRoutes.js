@@ -1,4 +1,3 @@
-
 const express = require("express");
 const router = express.Router();
 const multer = require("multer");
@@ -12,6 +11,7 @@ const {
   deleteProduct,
   restoreProduct,
   adjustProductStock,
+  getInventoryOverview,
 } = require("../controllers/productController");
 
 const {
@@ -30,6 +30,14 @@ router.get(
   authenticateToken,
   authorizeRoles("owner", "admin"),
   getAllProducts
+);
+
+// Inventory overview
+router.get(
+  "/admin/inventory-overview",
+  authenticateToken,
+  authorizeRoles("owner", "admin"),
+  getInventoryOverview
 );
 
 // Manual stock adjustment
