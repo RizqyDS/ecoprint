@@ -109,7 +109,7 @@ const loadProducts = async () => {
 };
 
 export default function Navbar() {
-  const { cartCount } = useCart();
+  const { cartCount, clearCart } = useCart();
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -378,6 +378,7 @@ export default function Navbar() {
                 <button
                   type="button"
                   onClick={() => {
+                    clearCart();
                     logout();
                     navigate("/");
                   }}

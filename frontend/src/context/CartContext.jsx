@@ -14,10 +14,14 @@ export function CartProvider({ children }) {
   });
 
   useEffect(() => {
-    localStorage.setItem(
-      CART_STORAGE_KEY,
-      JSON.stringify(cartItems)
-    );
+    try {
+      localStorage.setItem(
+        CART_STORAGE_KEY,
+        JSON.stringify(cartItems)
+      );
+    } catch (error) {
+      console.error("Failed to save cart:", error);
+    }
   }, [cartItems]);
 
   const addToCart = (product, quantity = 1) => {
@@ -76,6 +80,7 @@ export function CartProvider({ children }) {
 
   const clearCart = () => {
     setCartItems([]);
+    localStorage.setItem(CART_STORAGE_KEY, "[]");
   };
 
   const cartCount = cartItems.reduce(
