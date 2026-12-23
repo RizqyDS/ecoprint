@@ -3,6 +3,7 @@ const router = express.Router();
 
 const {
   login,
+  registerCustomer,
   getMe,
   forgotPassword,
   resetPassword,
@@ -12,6 +13,9 @@ const {
   authenticateToken,
   authorizeRoles,
 } = require("../middleware/authMiddleware");
+
+// Customer Registration
+router.post("/register", registerCustomer);
 
 // Login
 router.post("/login", login);

@@ -1,9 +1,10 @@
-
 import { useEffect, useState } from "react";
 import { NavLink, Link, useNavigate } from "react-router-dom";
 import { FiSearch, FiShoppingBag } from "react-icons/fi";
 
 import { useCart } from "../../context/useCart";
+
+import { useAuth } from "../../context/useAuth";
 
 const API_BASE = "http://localhost:5001/api";
 
@@ -109,13 +110,14 @@ const loadProducts = async () => {
 
 export default function Navbar() {
   const { cartCount } = useCart();
+  const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
 
   const [store, setStore] = useState(
     cachedStoreSettings || {
       store_name: "Arkaz",
       logo_url: "",
-    }
+    },
   );
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -125,78 +127,78 @@ export default function Navbar() {
 
   // LOAD STORE SETTINGS
   useEffect(() => {
-  let isMounted = true;
+    let isMounted = true;
 
-  loadStoreSettings()
-    .then((settings) => {
-      if (isMounted) {
-        setStore(settings);
-      }
-    })
-    .catch((error) => {
-      console.error("Navbar store settings error:", error);
-    });
+    loadStoreSettings()
+      .then((settings) => {
+        if (isMounted) {
+          setStore(settings);
+        }
+      })
+      .catch((error) => {
+        console.error("Navbar store settings error:", error);
+      });
 
-  return () => {
-    isMounted = false;
-  };
-}, []);
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // SEARCH PRODUCTS
   useEffect(() => {
-  const keyword = searchQuery.trim().toLowerCase();
+    const keyword = searchQuery.trim().toLowerCase();
 
-  if (keyword.length < 2) {
-    return;
-  }
-
-  let isMounted = true;
-
-  const timer = setTimeout(async () => {
-    try {
-      setSearchLoading(true);
-      setSearchError(false);
-
-      const products = await loadProducts();
-
-      if (!isMounted) return;
-
-      const filteredProducts = products
-        .filter((product) => {
-          const searchableText = [
-            product.name,
-            product.description,
-            product.material,
-            product.category,
-          ]
-            .filter(Boolean)
-            .join(" ")
-            .toLowerCase();
-
-          return searchableText.includes(keyword);
-        })
-        .slice(0, 5);
-
-      setSearchResults(filteredProducts);
-    } catch (error) {
-      console.error("Product search error:", error);
-
-      if (isMounted) {
-        setSearchResults([]);
-        setSearchError(true);
-      }
-    } finally {
-      if (isMounted) {
-        setSearchLoading(false);
-      }
+    if (keyword.length < 2) {
+      return;
     }
-  }, 250);
 
-  return () => {
-    isMounted = false;
-    clearTimeout(timer);
-  };
-}, [searchQuery]);
+    let isMounted = true;
+
+    const timer = setTimeout(async () => {
+      try {
+        setSearchLoading(true);
+        setSearchError(false);
+
+        const products = await loadProducts();
+
+        if (!isMounted) return;
+
+        const filteredProducts = products
+          .filter((product) => {
+            const searchableText = [
+              product.name,
+              product.description,
+              product.material,
+              product.category,
+            ]
+              .filter(Boolean)
+              .join(" ")
+              .toLowerCase();
+
+            return searchableText.includes(keyword);
+          })
+          .slice(0, 5);
+
+        setSearchResults(filteredProducts);
+      } catch (error) {
+        console.error("Product search error:", error);
+
+        if (isMounted) {
+          setSearchResults([]);
+          setSearchError(true);
+        }
+      } finally {
+        if (isMounted) {
+          setSearchLoading(false);
+        }
+      }
+    }, 250);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, [searchQuery]);
 
   const handleSearchKeyDown = (event) => {
     if (event.key === "Escape") {
@@ -250,9 +252,7 @@ export default function Navbar() {
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium truncate">
-                    {product.name}
-                  </p>
+                  <p className="text-sm font-medium truncate">{product.name}</p>
 
                   <p className="text-xs text-gray-500 mt-1 capitalize">
                     {product.material || product.category || "Arkaz Product"}
@@ -278,10 +278,8 @@ export default function Navbar() {
     <header className="sticky top-0 z-50 bg-primary text-secondary border-b border-white/10 shadow-sm">
       <div className="container mx-auto px-4 lg:px-8">
         <div className="min-h-19 flex items-center justify-between gap-6">
-
           {/* LOGO & NAVIGATION */}
           <div className="flex items-center gap-12 shrink-0">
-
             {/* DYNAMIC STORE LOGO */}
             <Link to="/" className="flex items-center gap-3">
               {store.logo_url ? (
@@ -348,22 +346,47 @@ export default function Navbar() {
 
           {/* USER ACTIONS */}
           <div className="flex items-center gap-4 lg:gap-6 shrink-0">
+            {!isAuthenticated ? (
+              <>
+                {/* LOGIN */}
+                <Link
+                  to="/customer/login"
+                  className="hidden sm:block cursor-pointer text-sm text-secondary hover:text-background transition"
+                >
+                  Log in
+                </Link>
 
-            {/* LOGIN */}
-            <Link
-              to="/login"
-              className="hidden sm:block cursor-pointer text-sm text-secondary hover:text-background transition"
-            >
-              Log in
-            </Link>
+                {/* REGISTER */}
+                <Link
+                  to="/register"
+                  className="hidden sm:block border border-secondary text-secondary px-5 py-3 rounded-sm text-sm hover:bg-secondary hover:text-primary transition"
+                >
+                  Register
+                </Link>
+              </>
+            ) : (
+              <>
+                {/* ACCOUNT / ADMIN */}
+                <Link
+                  to={user?.role === "customer" ? "/account" : "/admin"}
+                  className="hidden sm:block cursor-pointer text-sm text-secondary hover:text-background transition"
+                >
+                  {user?.role === "customer" ? "My Account" : "Admin Portal"}
+                </Link>
 
-            {/* REGISTER */}
-            <Link
-              to="/register"
-              className="hidden sm:block border border-secondary text-secondary px-5 py-3 rounded-sm text-sm hover:bg-secondary hover:text-primary transition"
-            >
-              Register
-            </Link>
+                {/* LOGOUT */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    logout();
+                    navigate("/");
+                  }}
+                  className="hidden sm:block text-sm text-secondary hover:text-background transition"
+                >
+                  Log out
+                </button>
+              </>
+            )}
 
             {/* SHOPPING BAG */}
             <Link
@@ -372,17 +395,13 @@ export default function Navbar() {
               aria-label={`Shopping bag with ${cartCount} items`}
             >
               <FiShoppingBag size={20} />
-
-              <span className="text-xs">
-                ({cartCount})
-              </span>
+              <span className="text-xs">({cartCount})</span>
             </Link>
           </div>
         </div>
 
         {/* MOBILE NAVIGATION */}
         <div className="md:hidden pb-4 space-y-4">
-
           {/* MOBILE SEARCH */}
           <div className="relative">
             <div className="flex items-center gap-3 bg-[#eeede7] text-[#777873] px-4 py-3 rounded-sm">

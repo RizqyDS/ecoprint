@@ -15,6 +15,7 @@ import Story from "./pages/client/Story";
 import Process from "./pages/client/Process";
 import Checkout from "./pages/client/checkout/Checkout";
 import Cart from "./pages/client/Cart";
+import Account from "./pages/client/Account";
 
 // Admin Pages
 import Dashboard from "./pages/admin/Dashboard";
@@ -32,6 +33,8 @@ import AdminSettings from "./pages/admin/AdminSettings";
 
 // Login Page
 import Login from "./pages/auth/Login";
+import Register from "./pages/auth/Register";
+import CustomerLogin from "./pages/auth/CustomerLogin";
 
 function App() {
   return (
@@ -51,6 +54,8 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/customer/login" element={<CustomerLogin />} />
 
         {/* Owner and Admin Routes */}
         <Route element={<ProtectedRoute allowedRoles={["owner", "admin"]} />}>
@@ -66,12 +71,32 @@ function App() {
         {/* Owner Only Route */}
         <Route element={<ProtectedRoute allowedRoles={["owner"]} />}>
           <Route path="/admin/discounts" element={<Discounts />} />
-          <Route path="/admin/stock-movements" element={<AdminStockMovements />} />
-          <Route path="/admin/inventory-adjustment" element={<AdminInventoryAdjustment />} />
-          <Route path="/admin/inventory-overview" element={<AdminInventoryOverview />} />
+          <Route
+            path="/admin/stock-movements"
+            element={<AdminStockMovements />}
+          />
+          <Route
+            path="/admin/inventory-adjustment"
+            element={<AdminInventoryAdjustment />}
+          />
+          <Route
+            path="/admin/inventory-overview"
+            element={<AdminInventoryOverview />}
+          />
           <Route path="/admin/settings" element={<AdminSettings />} />
         </Route>
-        
+
+        {/* Customer Routes */}
+        <Route
+          element={
+            <ProtectedRoute
+              allowedRoles={["customer"]}
+              redirectTo="/customer/login"
+            />
+          }
+        >
+          <Route path="/account" element={<Account />} />
+        </Route>
 
         {/* Unauthorized */}
         <Route

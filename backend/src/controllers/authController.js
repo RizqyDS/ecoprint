@@ -9,6 +9,120 @@ const resend = require("../config/resend");
 const FORGOT_PASSWORD_MESSAGE =
   "If your email is registered, you will receive a password reset link.";
 
+// REGISTER CUSTOMER
+  const registerCustomer = async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+
+    if (
+      !name ||
+      !email ||
+      !password ||
+      typeof name !== "string" ||
+      typeof email !== "string" ||
+      typeof password !== "string"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Name, email, and password are required.",
+      });
+    }
+
+    const normalizedName = name.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (normalizedName.length < 2) {
+      return res.status(400).json({
+        success: false,
+        message: "Name must contain at least 2 characters.",
+      });
+    }
+
+    if (normalizedName.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Name must not exceed 100 characters.",
+      });
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailRegex.test(normalizedEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address.",
+      });
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters long.",
+      });
+    }
+
+    if (!process.env.JWT_SECRET) {
+      throw new Error("JWT_SECRET is not configured.");
+    }
+
+    const existingUser = await pool.query(
+      `SELECT id FROM users WHERE LOWER(TRIM(email)) = $1`,
+      [normalizedEmail]
+    );
+
+    if (existingUser.rows.length > 0) {
+      return res.status(409).json({
+        success: false,
+        message: "Email is already registered.",
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const result = await pool.query(
+      `INSERT INTO users
+        (name, email, password_hash, role, is_active)
+       VALUES ($1, $2, $3, 'customer', TRUE)
+       RETURNING id, name, email, role`,
+      [normalizedName, normalizedEmail, passwordHash]
+    );
+
+    const user = result.rows[0];
+
+    const token = jwt.sign(
+      {
+        id: user.id,
+        role: user.role,
+      },
+      process.env.JWT_SECRET,
+      {
+        expiresIn: process.env.JWT_EXPIRES_IN || "1d",
+      }
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: "Customer account created successfully.",
+      token,
+      user,
+    });
+  } catch (error) {
+    if (error.code === "23505") {
+      return res.status(409).json({
+        success: false,
+        message: "Email is already registered.",
+      });
+    }
+
+    console.error("Customer registration error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to create account. Please try again.",
+    });
+  }
+};
+
 // LOGIN
 const login = async (req, res) => {
   try {
@@ -380,6 +494,7 @@ const resetPassword = async (req, res) => {
 };
 
 module.exports = {
+  registerCustomer,
   login,
   getMe,
   forgotPassword,
