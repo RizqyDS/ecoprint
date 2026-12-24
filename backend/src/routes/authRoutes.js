@@ -7,7 +7,12 @@ const {
   getMe,
   forgotPassword,
   resetPassword,
+  uploadAvatar,
+  removeAvatar,
+  updateProfile,
 } = require("../controllers/authController");
+
+const upload = require("../middleware/uploadMiddleware");
 
 const {
   authenticateToken,
@@ -22,6 +27,31 @@ router.post("/login", login);
 
 // Get current user
 router.get("/me", authenticateToken, getMe);
+
+// Update customer profile
+router.put(
+  "/profile",
+  authenticateToken,
+  authorizeRoles("customer"),
+  updateProfile
+);
+
+// Upload or replace customer avatar
+router.post(
+  "/avatar",
+  authenticateToken,
+  authorizeRoles("customer"),
+  upload.single("avatar"),
+  uploadAvatar
+);
+
+// Remove customer avatar
+router.delete(
+  "/avatar",
+  authenticateToken,
+  authorizeRoles("customer"),
+  removeAvatar
+);
 
 // Forgot password
 router.post("/forgot-password", forgotPassword);

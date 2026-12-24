@@ -7,6 +7,7 @@ const {
   getOrderById,
   getMyOrders,
   getMyOrderById,
+  cancelMyOrder,
   updateOrderStatus,
 } = require("../controllers/orderController");
 
@@ -39,6 +40,13 @@ router.get(
   authenticateToken,
   authorizeRoles("customer"),
   getMyOrderById
+);
+
+router.patch(
+  "/my-orders/:id/cancel",
+  authenticateToken,
+  authorizeRoles("customer"),
+  cancelMyOrder
 );
 
 // ==========================================

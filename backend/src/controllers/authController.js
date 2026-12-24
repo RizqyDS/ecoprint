@@ -1,16 +1,47 @@
+
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 
 const pool = require("../config/database");
 const resend = require("../config/resend");
+const cloudinary = require("../config/cloudinary");
 
 // Generic response to avoid revealing whether an email is registered.
 const FORGOT_PASSWORD_MESSAGE =
   "If your email is registered, you will receive a password reset link.";
 
+// UPLOAD IMAGE TO CLOUDINARY
+const uploadToCloudinary = (buffer) => {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: "arkaz/customers/avatars",
+        resource_type: "image",
+        transformation: [
+          {
+            width: 600,
+            height: 600,
+            crop: "fill",
+            gravity: "face",
+          },
+        ],
+      },
+      (error, result) => {
+        if (error) {
+          reject(error);
+        } else {
+          resolve(result);
+        }
+      }
+    );
+
+    stream.end(buffer);
+  });
+};
+
 // REGISTER CUSTOMER
-  const registerCustomer = async (req, res) => {
+const registerCustomer = async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
@@ -83,7 +114,7 @@ const FORGOT_PASSWORD_MESSAGE =
       `INSERT INTO users
         (name, email, password_hash, role, is_active)
        VALUES ($1, $2, $3, 'customer', TRUE)
-       RETURNING id, name, email, role`,
+       RETURNING id, name, email, role, avatar_url`,
       [normalizedName, normalizedEmail, passwordHash]
     );
 
@@ -136,10 +167,11 @@ const login = async (req, res) => {
     }
 
     const result = await pool.query(
-      `SELECT id, name, email, password_hash, role, is_active
+      `SELECT id, name, email, password_hash, role, is_active,
+              avatar_url
        FROM users
        WHERE email = $1`,
-      [email.toLowerCase().trim()],
+      [email.toLowerCase().trim()]
     );
 
     if (result.rows.length === 0) {
@@ -158,7 +190,10 @@ const login = async (req, res) => {
       });
     }
 
-    const isPasswordValid = await bcrypt.compare(password, user.password_hash);
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      user.password_hash
+    );
 
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -179,7 +214,7 @@ const login = async (req, res) => {
       process.env.JWT_SECRET,
       {
         expiresIn: process.env.JWT_EXPIRES_IN || "1d",
-      },
+      }
     );
 
     return res.status(200).json({
@@ -191,6 +226,7 @@ const login = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        avatar_url: user.avatar_url,
       },
     });
   } catch (error) {
@@ -207,10 +243,10 @@ const login = async (req, res) => {
 const getMe = async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT id, name, email, role
+      `SELECT id, name, email, role, avatar_url
        FROM users
        WHERE id = $1 AND is_active = TRUE`,
-      [req.user.id],
+      [req.user.id]
     );
 
     if (result.rows.length === 0) {
@@ -234,6 +270,211 @@ const getMe = async (req, res) => {
   }
 };
 
+// UPLOAD CUSTOMER AVATAR
+const uploadAvatar = async (req, res) => {
+  let uploadedPublicId = null;
+
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select an image.",
+      });
+    }
+
+    // Get existing avatar before replacing it.
+    const oldResult = await pool.query(
+      `SELECT avatar_public_id
+       FROM users
+       WHERE id = $1
+         AND role = 'customer'
+         AND is_active = TRUE`,
+      [req.user.id]
+    );
+
+    if (oldResult.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Customer account not found.",
+      });
+    }
+
+    const oldPublicId = oldResult.rows[0].avatar_public_id;
+
+    // Upload new avatar.
+    const uploadResult = await uploadToCloudinary(req.file.buffer);
+
+    uploadedPublicId = uploadResult.public_id;
+
+    // Save new avatar URL and public ID.
+    const result = await pool.query(
+      `UPDATE users
+       SET avatar_url = $1,
+           avatar_public_id = $2,
+           updated_at = NOW()
+       WHERE id = $3
+       RETURNING id, name, email, role, avatar_url`,
+      [
+        uploadResult.secure_url,
+        uploadResult.public_id,
+        req.user.id,
+      ]
+    );
+
+    // Database update succeeded. Do not delete the new image in catch.
+    uploadedPublicId = null;
+
+    // Delete previous avatar from Cloudinary.
+    if (oldPublicId) {
+      try {
+        await cloudinary.uploader.destroy(oldPublicId);
+      } catch (cleanupError) {
+        console.error("Old avatar cleanup error:", cleanupError);
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile photo updated successfully.",
+      user: result.rows[0],
+    });
+  } catch (error) {
+    // Clean up newly uploaded image if database update failed.
+    if (uploadedPublicId) {
+      try {
+        await cloudinary.uploader.destroy(uploadedPublicId);
+      } catch (cleanupError) {
+        console.error("Avatar cleanup error:", cleanupError);
+      }
+    }
+
+    console.error("Upload avatar error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to upload profile photo.",
+    });
+  }
+};
+
+// REMOVE CUSTOMER AVATAR
+const removeAvatar = async (req, res) => {
+  try {
+    const oldResult = await pool.query(
+      `SELECT avatar_public_id
+       FROM users
+       WHERE id = $1
+         AND role = 'customer'
+         AND is_active = TRUE`,
+      [req.user.id]
+    );
+
+    if (oldResult.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Customer account not found.",
+      });
+    }
+
+    const oldPublicId = oldResult.rows[0].avatar_public_id;
+
+    // Clear avatar from database.
+    const result = await pool.query(
+      `UPDATE users
+       SET avatar_url = NULL,
+           avatar_public_id = NULL,
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING id, name, email, role, avatar_url`,
+      [req.user.id]
+    );
+
+    // Delete image from Cloudinary.
+    if (oldPublicId) {
+      try {
+        await cloudinary.uploader.destroy(oldPublicId);
+      } catch (cleanupError) {
+        console.error("Avatar deletion error:", cleanupError);
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile photo removed successfully.",
+      user: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Remove avatar error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to remove profile photo.",
+    });
+  }
+};
+
+ // UPDATE CUSTOMER PROFILE
+const updateProfile = async (req, res) => {
+  try {
+    const { name } = req.body;
+
+    if (typeof name !== "string" || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Name is required.",
+      });
+    }
+
+    const normalizedName = name.trim();
+
+    if (normalizedName.length < 2) {
+      return res.status(400).json({
+        success: false,
+        message: "Name must contain at least 2 characters.",
+      });
+    }
+
+    if (normalizedName.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Name must not exceed 100 characters.",
+      });
+    }
+
+    const result = await pool.query(
+      `UPDATE users
+       SET name = $1,
+           updated_at = NOW()
+       WHERE id = $2
+         AND role = 'customer'
+         AND is_active = TRUE
+       RETURNING id, name, email, role, avatar_url`,
+      [normalizedName, req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Customer account not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile updated successfully.",
+      user: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Update profile error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update profile. Please try again.",
+    });
+  }
+};
+
+
 // FORGOT PASSWORD
 const forgotPassword = async (req, res) => {
   try {
@@ -256,7 +497,7 @@ const forgotPassword = async (req, res) => {
       `SELECT id, name, email
        FROM users
        WHERE email = $1 AND is_active = TRUE`,
-      [normalizedEmail],
+      [normalizedEmail]
     );
 
     // Return the same response whether the account exists or not.
@@ -282,7 +523,7 @@ const forgotPassword = async (req, res) => {
     await pool.query(
       `DELETE FROM password_reset_tokens
        WHERE user_id = $1 AND used_at IS NULL`,
-      [user.id],
+      [user.id]
     );
 
     // Token expires in 15 minutes.
@@ -290,7 +531,7 @@ const forgotPassword = async (req, res) => {
       `INSERT INTO password_reset_tokens
        (user_id, token_hash, expires_at)
        VALUES ($1, $2, NOW() + INTERVAL '15 minutes')`,
-      [user.id, tokenHash],
+      [user.id, tokenHash]
     );
 
     const frontendUrl = process.env.FRONTEND_URL.replace(/\/+$/, "");
@@ -363,7 +604,7 @@ const forgotPassword = async (req, res) => {
       await pool.query(
         `DELETE FROM password_reset_tokens
          WHERE token_hash = $1`,
-        [tokenHash],
+        [tokenHash]
       );
 
       return res.status(200).json({
@@ -414,7 +655,10 @@ const resetPassword = async (req, res) => {
   const client = await pool.connect();
 
   try {
-    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const tokenHash = crypto
+      .createHash("sha256")
+      .update(token)
+      .digest("hex");
 
     await client.query("BEGIN");
 
@@ -425,7 +669,7 @@ const resetPassword = async (req, res) => {
          AND expires_at > NOW()
          AND used_at IS NULL
        FOR UPDATE`,
-      [tokenHash],
+      [tokenHash]
     );
 
     if (result.rows.length === 0) {
@@ -443,10 +687,10 @@ const resetPassword = async (req, res) => {
 
     const updateResult = await client.query(
       `UPDATE users
-   SET password_hash = $1,
-       updated_at = NOW()
-   WHERE id = $2 AND is_active = TRUE`,
-      [passwordHash, resetRecord.user_id],
+       SET password_hash = $1,
+           updated_at = NOW()
+       WHERE id = $2 AND is_active = TRUE`,
+      [passwordHash, resetRecord.user_id]
     );
 
     if (updateResult.rowCount === 0) {
@@ -463,14 +707,14 @@ const resetPassword = async (req, res) => {
       `UPDATE password_reset_tokens
        SET used_at = NOW()
        WHERE id = $1`,
-      [resetRecord.id],
+      [resetRecord.id]
     );
 
     // Invalidate other unused reset tokens for this account.
     await client.query(
       `DELETE FROM password_reset_tokens
        WHERE user_id = $1 AND used_at IS NULL`,
-      [resetRecord.user_id],
+      [resetRecord.user_id]
     );
 
     await client.query("COMMIT");
@@ -499,4 +743,7 @@ module.exports = {
   getMe,
   forgotPassword,
   resetPassword,
+  uploadAvatar,
+  removeAvatar,
+  updateProfile,
 };

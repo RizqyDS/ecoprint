@@ -557,6 +557,125 @@ const getMyOrderById = async (req, res) => {
   }
 };
 
+
+// ==========================================
+// CANCEL MY ORDER (CUSTOMER)
+// ==========================================
+const cancelMyOrder = async (req, res) => {
+  let client;
+  let transactionStarted = false;
+
+  try {
+    const { id } = req.params;
+
+    if (!/^\d+$/.test(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order ID.",
+      });
+    }
+
+    client = await pool.connect();
+
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    // Lock order and verify ownership
+    const orderResult = await client.query(
+      `SELECT
+         id,
+         order_number,
+         order_status,
+         payment_status,
+         inventory_deducted
+       FROM orders
+       WHERE id = $1
+         AND user_id = $2
+       FOR UPDATE`,
+      [id, req.user.id]
+    );
+
+    if (orderResult.rows.length === 0) {
+      const error = new Error("Order not found.");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    const order = orderResult.rows[0];
+
+    // Only pending orders can be cancelled
+    if (order.order_status !== "pending") {
+      const error = new Error(
+        `This order cannot be cancelled because its status is ${order.order_status}.`
+      );
+
+      error.statusCode = 400;
+      throw error;
+    }
+
+    // Do not cancel paid orders automatically.
+    // Refund handling must be managed separately.
+    if (order.payment_status !== "unpaid") {
+      const error = new Error(
+        "This order cannot be cancelled because payment has already been made. Please contact Arkaz Studio."
+      );
+
+      error.statusCode = 400;
+      throw error;
+    }
+
+    // A pending order should not have deducted inventory.
+    if (order.inventory_deducted) {
+      const error = new Error(
+        "This order requires inventory review before cancellation. Please contact Arkaz Studio."
+      );
+
+      error.statusCode = 409;
+      throw error;
+    }
+
+    // Update order status
+    const updatedResult = await client.query(
+      `UPDATE orders
+       SET
+         order_status = 'cancelled',
+         updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1
+       RETURNING *`,
+      [id]
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    return res.status(200).json({
+      success: true,
+      message: "Order cancelled successfully.",
+      order: updatedResult.rows[0],
+    });
+  } catch (error) {
+    if (client && transactionStarted) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Cancel order rollback error:", rollbackError);
+      }
+    }
+
+    console.error("Cancel customer order error:", error);
+
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to cancel order.",
+    });
+  } finally {
+    if (client) {
+      client.release();
+    }
+  }
+};
+
+
 // ==========================================
 // GET ORDER DETAIL BY ID (ADMIN)
 // ==========================================
@@ -1030,5 +1149,6 @@ module.exports = {
   getOrderById,
   getMyOrders,
   getMyOrderById,
+  cancelMyOrder,
   updateOrderStatus,
 };

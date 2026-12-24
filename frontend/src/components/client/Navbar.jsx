@@ -1,9 +1,13 @@
+
 import { useEffect, useState } from "react";
 import { NavLink, Link, useNavigate } from "react-router-dom";
-import { FiSearch, FiShoppingBag } from "react-icons/fi";
+
+import {
+  FiSearch,
+  FiShoppingBag,
+} from "react-icons/fi";
 
 import { useCart } from "../../context/useCart";
-
 import { useAuth } from "../../context/useAuth";
 
 const API_BASE = "http://localhost:5001/api";
@@ -54,6 +58,17 @@ const getProductImage = (product) => {
   }
 
   return product.image_url || "";
+};
+
+const getInitials = (name) => {
+  if (!name) return "U";
+
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("");
 };
 
 const loadStoreSettings = async () => {
@@ -215,6 +230,44 @@ export default function Navbar() {
     setSearchQuery("");
   };
 
+  const handleLogout = () => {
+    clearCart();
+    logout();
+    navigate("/");
+  };
+
+  // CUSTOMER AVATAR
+  const renderCustomerAvatar = () => {
+    if (user?.role !== "customer") return null;
+
+    return (
+      <Link
+        to="/account"
+        className="flex items-center gap-2 text-secondary hover:text-background transition"
+        aria-label="My Account"
+        title="My Account"
+      >
+        <div className="w-9 h-9 rounded-full overflow-hidden border border-secondary/40 bg-[#365b47] flex items-center justify-center shrink-0">
+          {user?.avatar_url ? (
+            <img
+              src={user.avatar_url}
+              alt={user?.name || "Customer"}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <span className="text-xs font-semibold text-background">
+              {getInitials(user?.name)}
+            </span>
+          )}
+        </div>
+
+        <span className="hidden xl:block text-sm whitespace-nowrap">
+          {user?.name?.split(" ")[0] || "My Account"}
+        </span>
+      </Link>
+    );
+  };
+
   const renderSearchResults = () => {
     if (searchQuery.trim().length < 2) return null;
 
@@ -252,7 +305,9 @@ export default function Navbar() {
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium truncate">{product.name}</p>
+                  <p className="text-sm font-medium truncate">
+                    {product.name}
+                  </p>
 
                   <p className="text-xs text-gray-500 mt-1 capitalize">
                     {product.material || product.category || "Arkaz Product"}
@@ -278,8 +333,10 @@ export default function Navbar() {
     <header className="sticky top-0 z-50 bg-primary text-secondary border-b border-white/10 shadow-sm">
       <div className="container mx-auto px-4 lg:px-8">
         <div className="min-h-19 flex items-center justify-between gap-6">
+
           {/* LOGO & NAVIGATION */}
           <div className="flex items-center gap-12 shrink-0">
+
             {/* DYNAMIC STORE LOGO */}
             <Link to="/" className="flex items-center gap-3">
               {store.logo_url ? (
@@ -346,9 +403,9 @@ export default function Navbar() {
 
           {/* USER ACTIONS */}
           <div className="flex items-center gap-4 lg:gap-6 shrink-0">
+
             {!isAuthenticated ? (
               <>
-                {/* LOGIN */}
                 <Link
                   to="/customer/login"
                   className="hidden sm:block cursor-pointer text-sm text-secondary hover:text-background transition"
@@ -356,7 +413,6 @@ export default function Navbar() {
                   Log in
                 </Link>
 
-                {/* REGISTER */}
                 <Link
                   to="/register"
                   className="hidden sm:block border border-secondary text-secondary px-5 py-3 rounded-sm text-sm hover:bg-secondary hover:text-primary transition"
@@ -364,29 +420,53 @@ export default function Navbar() {
                   Register
                 </Link>
               </>
+            ) : user?.role === "customer" ? (
+              <>
+                {/* CUSTOMER AVATAR */}
+                <div className="hidden sm:block">
+                  {renderCustomerAvatar()}
+                </div>
+
+                {/* MOBILE CUSTOMER ACCOUNT ICON */}
+                <Link
+                  to="/account"
+                  className="sm:hidden text-secondary hover:text-background transition"
+                  aria-label="My Account"
+                >
+                  {user?.avatar_url ? (
+                    <img
+                      src={user.avatar_url}
+                      alt={user?.name || "Customer"}
+                      className="w-8 h-8 rounded-full object-cover border border-secondary/40"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-[#365b47] border border-secondary/40 flex items-center justify-center text-background text-xs font-semibold">
+                      {getInitials(user?.name)}
+                    </div>
+                  )}
+                </Link>
+              </>
             ) : (
               <>
-                {/* ACCOUNT / ADMIN */}
+                {/* ADMIN / OWNER */}
                 <Link
-                  to={user?.role === "customer" ? "/account" : "/admin"}
+                  to="/admin"
                   className="hidden sm:block cursor-pointer text-sm text-secondary hover:text-background transition"
                 >
-                  {user?.role === "customer" ? "My Account" : "Admin Portal"}
+                  Admin Portal
                 </Link>
-
-                {/* LOGOUT */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearCart();
-                    logout();
-                    navigate("/");
-                  }}
-                  className="hidden sm:block text-sm text-secondary hover:text-background transition"
-                >
-                  Log out
-                </button>
               </>
+            )}
+
+            {/* LOGOUT */}
+            {isAuthenticated && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="hidden sm:block text-sm text-secondary hover:text-background transition"
+              >
+                Log out
+              </button>
             )}
 
             {/* SHOPPING BAG */}
@@ -403,6 +483,7 @@ export default function Navbar() {
 
         {/* MOBILE NAVIGATION */}
         <div className="md:hidden pb-4 space-y-4">
+
           {/* MOBILE SEARCH */}
           <div className="relative">
             <div className="flex items-center gap-3 bg-[#eeede7] text-[#777873] px-4 py-3 rounded-sm">
