@@ -16,6 +16,8 @@ import Process from "./pages/client/Process";
 import Checkout from "./pages/client/checkout/Checkout";
 import Cart from "./pages/client/Cart";
 import Account from "./pages/client/Account";
+import MyOrders from "./pages/client/MyOrders";
+import OrderDetail from "./pages/client/OrderDetail";
 
 // Admin Pages
 import Dashboard from "./pages/admin/Dashboard";
@@ -96,6 +98,8 @@ function App() {
           }
         >
           <Route path="/account" element={<Account />} />
+          <Route path="/account/orders" element={<MyOrders />} />
+          <Route path="/account/orders/:id" element={<OrderDetail />} />
         </Route>
 
         {/* Unauthorized */}

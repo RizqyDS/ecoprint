@@ -5,25 +5,46 @@ const {
   createOrder,
   getAllOrders,
   getOrderById,
+  getMyOrders,
+  getMyOrderById,
   updateOrderStatus,
 } = require("../controllers/orderController");
 
 const {
   authenticateToken,
+  optionalAuthenticateToken,
   authorizeRoles,
 } = require("../middleware/authMiddleware");
 
 // ==========================================
-// PUBLIC ROUTES
+// CHECKOUT
 // ==========================================
 
-router.post("/", createOrder);
+// Guest and logged-in customer checkout
+router.post("/", optionalAuthenticateToken, createOrder);
+
+// ==========================================
+// CUSTOMER ROUTES
+// ==========================================
+
+router.get(
+  "/my-orders",
+  authenticateToken,
+  authorizeRoles("customer"),
+  getMyOrders
+);
+
+router.get(
+  "/my-orders/:id",
+  authenticateToken,
+  authorizeRoles("customer"),
+  getMyOrderById
+);
 
 // ==========================================
 // ADMIN ROUTES
 // ==========================================
 
-// Get all orders
 router.get(
   "/admin/all",
   authenticateToken,
@@ -31,7 +52,6 @@ router.get(
   getAllOrders
 );
 
-// Get order detail by ID
 router.get(
   "/admin/:id",
   authenticateToken,
@@ -39,7 +59,6 @@ router.get(
   getOrderById
 );
 
-// Update order status (Owner/Admin)
 router.patch(
   "/:id/status",
   authenticateToken,

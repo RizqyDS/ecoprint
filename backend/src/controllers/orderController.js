@@ -184,6 +184,12 @@ const createOrder = async (req, res) => {
     const orderNumber = generateOrderNumber();
 
     // Create order
+
+    // Get logged-in customer ID.
+    // Guest checkout will keep user_id as NULL.
+    const userId = req.user?.role === "customer" ? req.user.id : null;
+
+    // Create order
     const orderResult = await client.query(
       `INSERT INTO orders (
         order_number,
@@ -210,6 +216,7 @@ const createOrder = async (req, res) => {
         is_gift,
         gift_note,
         order_notes,
+        user_id,
         inventory_deducted
       )
       VALUES (
@@ -218,7 +225,7 @@ const createOrder = async (req, res) => {
         $11, $12, $13, $14,
         $15, $16, $17, $18,
         $19, $20, $21, $22,
-        $23, $24, FALSE
+        $23, $24, $25, FALSE
       )
       RETURNING *`,
       [
@@ -246,6 +253,7 @@ const createOrder = async (req, res) => {
         parseBoolean(is_gift),
         gift_note || null,
         order_notes || null,
+        userId,
       ],
     );
 
@@ -390,6 +398,161 @@ const getAllOrders = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to retrieve orders.",
+    });
+  }
+};
+
+// ==========================================
+// GET MY ORDERS (CUSTOMER)
+// ==========================================
+const getMyOrders = async (req, res) => {
+  try {
+    const result = await pool.query(
+      `
+      SELECT
+        o.id,
+        o.order_number,
+        o.first_name,
+        o.last_name,
+        o.email,
+        o.phone,
+        o.delivery_method,
+        o.street_address,
+        o.city,
+        o.state,
+        o.postal_code,
+        o.country,
+        o.subtotal,
+        o.shipping_fee,
+        o.total,
+        o.currency,
+        o.shipping_status,
+        o.order_status,
+        o.payment_status,
+        o.created_at,
+        o.updated_at,
+
+        COALESCE(
+          json_agg(
+            json_build_object(
+              'id', oi.id,
+              'product_id', oi.product_id,
+              'product_name', oi.product_name,
+              'product_price', oi.product_price,
+              'quantity', oi.quantity,
+              'subtotal', oi.subtotal
+            )
+          ) FILTER (WHERE oi.id IS NOT NULL),
+          '[]'::json
+        ) AS items
+
+      FROM orders o
+
+      LEFT JOIN order_items oi
+        ON oi.order_id = o.id
+
+      WHERE o.user_id = $1
+
+      GROUP BY o.id
+      ORDER BY o.created_at DESC
+      `,
+      [req.user.id],
+    );
+
+    return res.status(200).json({
+      success: true,
+      total: result.rows.length,
+      orders: result.rows,
+    });
+  } catch (error) {
+    console.error("Get my orders error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve your orders.",
+    });
+  }
+};
+
+const getMyOrderById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await pool.query(
+      `
+      SELECT
+        o.id,
+        o.order_number,
+        o.first_name,
+        o.last_name,
+        o.email,
+        o.phone,
+        o.delivery_method,
+        o.street_address,
+        o.apartment,
+        o.city,
+        o.state,
+        o.postal_code,
+        o.country,
+        o.preferred_dispatch_date,
+        o.need_by_date,
+        o.subtotal,
+        o.shipping_fee,
+        o.total,
+        o.currency,
+        o.shipping_status,
+        o.order_status,
+        o.payment_status,
+        o.is_gift,
+        o.gift_note,
+        o.order_notes,
+        o.created_at,
+        o.updated_at,
+
+        COALESCE(
+          json_agg(
+            json_build_object(
+              'id', oi.id,
+              'product_id', oi.product_id,
+              'product_name', oi.product_name,
+              'product_price', oi.product_price,
+              'quantity', oi.quantity,
+              'subtotal', oi.subtotal
+            )
+          ) FILTER (WHERE oi.id IS NOT NULL),
+          '[]'::json
+        ) AS items
+
+      FROM orders o
+
+      LEFT JOIN order_items oi
+        ON oi.order_id = o.id
+
+      WHERE o.id = $1
+        AND o.user_id = $2
+
+      GROUP BY o.id
+      `,
+      [id, req.user.id],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      order: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Get customer order detail error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve order details.",
     });
   }
 };
@@ -540,7 +703,7 @@ const updateOrderStatus = async (req, res) => {
        FROM orders
        WHERE id = $1
        FOR UPDATE`,
-      [id]
+      [id],
     );
 
     if (orderResult.rows.length === 0) {
@@ -577,7 +740,7 @@ const updateOrderStatus = async (req, res) => {
 
     if (!allowedTransitions[currentStatus]?.includes(order_status)) {
       const error = new Error(
-        `Cannot change order status from ${currentStatus} to ${order_status}.`
+        `Cannot change order status from ${currentStatus} to ${order_status}.`,
       );
 
       error.statusCode = 400;
@@ -593,7 +756,7 @@ const updateOrderStatus = async (req, res) => {
        WHERE order_id = $1
        GROUP BY product_id
        ORDER BY product_id ASC`,
-      [id]
+      [id],
     );
 
     const items = itemsResult.rows;
@@ -607,7 +770,7 @@ const updateOrderStatus = async (req, res) => {
         items.some((item) => item.product_id === null)
       ) {
         const error = new Error(
-          "Cannot deduct inventory because one or more products are unavailable."
+          "Cannot deduct inventory because one or more products are unavailable.",
         );
 
         error.statusCode = 400;
@@ -623,20 +786,15 @@ const updateOrderStatus = async (req, res) => {
          WHERE id = ANY($1::BIGINT[])
          ORDER BY id ASC
          FOR UPDATE`,
-        [productIds]
+        [productIds],
       );
 
       const products = new Map(
-        productsResult.rows.map((product) => [
-          String(product.id),
-          product,
-        ])
+        productsResult.rows.map((product) => [String(product.id), product]),
       );
 
       if (products.size !== productIds.length) {
-        const error = new Error(
-          "One or more products could not be found."
-        );
+        const error = new Error("One or more products could not be found.");
 
         error.statusCode = 400;
         throw error;
@@ -648,7 +806,7 @@ const updateOrderStatus = async (req, res) => {
 
         if (Number(product.stock) < Number(item.quantity)) {
           const error = new Error(
-            `Insufficient stock for ${product.name}. Available: ${product.stock}, Required: ${item.quantity}.`
+            `Insufficient stock for ${product.name}. Available: ${product.stock}, Required: ${item.quantity}.`,
           );
 
           error.statusCode = 400;
@@ -670,12 +828,12 @@ const updateOrderStatus = async (req, res) => {
            WHERE id = $2
              AND stock >= $1
            RETURNING id, stock`,
-          [quantity, item.product_id]
+          [quantity, item.product_id],
         );
 
         if (updateResult.rows.length === 0) {
           const error = new Error(
-            "Stock changed during the operation. Please try again."
+            "Stock changed during the operation. Please try again.",
           );
 
           error.statusCode = 409;
@@ -704,7 +862,7 @@ const updateOrderStatus = async (req, res) => {
             Number(updateResult.rows[0].stock),
             id,
             `Stock deducted for order ${order.order_number}`,
-          ]
+          ],
         );
       }
 
@@ -713,7 +871,7 @@ const updateOrderStatus = async (req, res) => {
         `UPDATE orders
          SET inventory_deducted = TRUE
          WHERE id = $1`,
-        [id]
+        [id],
       );
     }
 
@@ -726,7 +884,7 @@ const updateOrderStatus = async (req, res) => {
         items.some((item) => item.product_id === null)
       ) {
         const error = new Error(
-          "Cannot restore inventory because one or more product references are missing."
+          "Cannot restore inventory because one or more product references are missing.",
         );
 
         error.statusCode = 400;
@@ -742,19 +900,16 @@ const updateOrderStatus = async (req, res) => {
          WHERE id = ANY($1::BIGINT[])
          ORDER BY id ASC
          FOR UPDATE`,
-        [productIds]
+        [productIds],
       );
 
       const products = new Map(
-        productsResult.rows.map((product) => [
-          String(product.id),
-          product,
-        ])
+        productsResult.rows.map((product) => [String(product.id), product]),
       );
 
       if (products.size !== productIds.length) {
         const error = new Error(
-          "Cannot restore inventory because one or more products no longer exist."
+          "Cannot restore inventory because one or more products no longer exist.",
         );
 
         error.statusCode = 400;
@@ -774,12 +929,12 @@ const updateOrderStatus = async (req, res) => {
              updated_at = CURRENT_TIMESTAMP
            WHERE id = $2
            RETURNING id, stock`,
-          [quantity, item.product_id]
+          [quantity, item.product_id],
         );
 
         if (updateResult.rows.length === 0) {
           const error = new Error(
-            `Could not restore stock for ${product.name}.`
+            `Could not restore stock for ${product.name}.`,
           );
 
           error.statusCode = 409;
@@ -808,7 +963,7 @@ const updateOrderStatus = async (req, res) => {
             Number(updateResult.rows[0].stock),
             id,
             `Stock restored for cancelled order ${order.order_number}`,
-          ]
+          ],
         );
       }
 
@@ -817,7 +972,7 @@ const updateOrderStatus = async (req, res) => {
         `UPDATE orders
          SET inventory_deducted = FALSE
          WHERE id = $1`,
-        [id]
+        [id],
       );
     }
 
@@ -831,7 +986,7 @@ const updateOrderStatus = async (req, res) => {
          updated_at = CURRENT_TIMESTAMP
        WHERE id = $2
        RETURNING *`,
-      [order_status, id]
+      [order_status, id],
     );
 
     // Commit all changes
@@ -840,10 +995,10 @@ const updateOrderStatus = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Order status, inventory, and stock history updated successfully.",
+      message:
+        "Order status, inventory, and stock history updated successfully.",
       order: updatedOrderResult.rows[0],
     });
-
   } catch (error) {
     if (client && transactionStarted) {
       try {
@@ -861,7 +1016,6 @@ const updateOrderStatus = async (req, res) => {
       success: false,
       message: error.message || "Failed to update order status.",
     });
-
   } finally {
     if (client) {
       client.release();
@@ -874,5 +1028,7 @@ module.exports = {
   createOrder,
   getAllOrders,
   getOrderById,
+  getMyOrders,
+  getMyOrderById,
   updateOrderStatus,
 };

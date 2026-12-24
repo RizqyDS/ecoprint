@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -8,6 +7,7 @@ import Navbar from "../../../components/client/Navbar";
 import Footer from "../../../components/client/Footer";
 
 import { useCart } from "../../../context/useCart";
+import { useAuth } from "../../../context/useAuth";
 
 import CheckoutProgress from "./components/CheckoutProgress";
 import CheckoutForm from "./components/CheckoutForm";
@@ -63,11 +63,9 @@ const initialFormData = {
 };
 
 export default function Checkout() {
-  const {
-    cartItems,
-    updateQuantity,
-    clearCart,
-  } = useCart();
+  const { cartItems, updateQuantity, clearCart } = useCart();
+
+  const { token } = useAuth();
 
   const [deliveryMethod, setDeliveryMethod] = useState("standard");
   const [formData, setFormData] = useState(initialFormData);
@@ -79,7 +77,7 @@ export default function Checkout() {
   const subtotal = cartItems.reduce(
     (total, item) =>
       total + Number(item.price || 0) * Number(item.quantity || 0),
-    0
+    0,
   );
 
   // Ongkir dikonfirmasi admin setelah pesanan masuk.
@@ -121,12 +119,12 @@ export default function Checkout() {
       (item) =>
         !Number.isInteger(Number(item.quantity)) ||
         Number(item.quantity) < 1 ||
-        Number(item.quantity) > Number(item.stock)
+        Number(item.quantity) > Number(item.stock),
     );
 
     if (invalidItem) {
       setErrorMessage(
-        `Invalid quantity for ${invalidItem.name}. Available stock: ${invalidItem.stock}.`
+        `Invalid quantity for ${invalidItem.name}. Available stock: ${invalidItem.stock}.`,
       );
       return;
     }
@@ -149,6 +147,9 @@ export default function Checkout() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...(token && {
+            Authorization: `Bearer ${token}`,
+          }),
         },
         body: JSON.stringify(payload),
       });
@@ -166,7 +167,7 @@ export default function Checkout() {
       console.error("Checkout error:", error);
 
       setErrorMessage(
-        error.message || "Something went wrong. Please try again."
+        error.message || "Something went wrong. Please try again.",
       );
     } finally {
       setIsSubmitting(false);
@@ -180,18 +181,13 @@ export default function Checkout() {
         <Navbar />
 
         <div className="container mx-auto py-20 px-4 text-center">
-          <h1 className="text-3xl font-primary">
-            Your cart is empty.
-          </h1>
+          <h1 className="text-3xl font-primary">Your cart is empty.</h1>
 
           <p className="text-sm text-gray-500 mt-3">
             Add something beautiful before checking out.
           </p>
 
-          <Link
-            to="/cart"
-            className="inline-block mt-6 underline"
-          >
+          <Link to="/cart" className="inline-block mt-6 underline">
             Back to Cart
           </Link>
         </div>
@@ -208,7 +204,6 @@ export default function Checkout() {
 
       <main className="bg-primary text-secondary min-h-screen">
         <div className="container mx-auto px-4 lg:px-8 py-12">
-
           {/* PAGE HEADER */}
           <motion.div
             className="mb-10"
@@ -216,10 +211,7 @@ export default function Checkout() {
             initial="hidden"
             animate="visible"
           >
-            <motion.p
-              variants={fadeUp}
-              className="text-xs text-gray-500 mb-5"
-            >
+            <motion.p variants={fadeUp} className="text-xs text-gray-500 mb-5">
               <Link to="/" className="hover:underline">
                 HOME
               </Link>{" "}
@@ -243,15 +235,12 @@ export default function Checkout() {
                   variants={fadeUp}
                   className="text-sm text-gray-500 mt-3"
                 >
-                  A few details, and your little pieces of nature
-                  will be on their way.
+                  A few details, and your little pieces of nature will be on
+                  their way.
                 </motion.p>
               </div>
 
-              <motion.p
-                variants={fadeUp}
-                className="text-xs text-gray-500"
-              >
+              <motion.p variants={fadeUp} className="text-xs text-gray-500">
                 ♧ Safe & secure checkout
               </motion.p>
             </div>
@@ -279,21 +268,15 @@ export default function Checkout() {
                   Your order has been received!
                 </h2>
 
-                <p className="text-sm">
-                  Thank you for choosing Arkaz.
-                </p>
+                <p className="text-sm">Thank you for choosing Arkaz.</p>
 
                 <div className="mt-4 space-y-2 text-sm">
                   <p>
-                    Order number:{" "}
-                    <strong>{orderResult.order_number}</strong>
+                    Order number: <strong>{orderResult.order_number}</strong>
                   </p>
 
                   <p>
-                    Total:{" "}
-                    <strong>
-                      {formatRupiah(orderResult.total)}
-                    </strong>
+                    Total: <strong>{formatRupiah(orderResult.total)}</strong>
                   </p>
 
                   <p>
@@ -331,7 +314,6 @@ export default function Checkout() {
           {!orderResult && (
             <form onSubmit={handleSubmit}>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-14">
-
                 <motion.div
                   className="lg:col-span-2"
                   initial={{ opacity: 0, y: 25 }}
@@ -371,11 +353,9 @@ export default function Checkout() {
                     isSubmitting={isSubmitting}
                   />
                 </motion.div>
-
               </div>
             </form>
           )}
-
         </div>
       </main>
 
