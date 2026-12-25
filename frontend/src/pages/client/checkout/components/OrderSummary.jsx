@@ -23,12 +23,22 @@ export default function OrderSummary({
   total,
   deliveryMethod,
   isSubmitting = false,
+
+  promoCode,
+  setPromoCode,
+  appliedDiscount,
+  discountAmount = 0,
+  promoMessage,
+  promoError,
+  isApplyingDiscount = false,
+  onApplyDiscount,
+  onRemoveDiscount,
 }) {
   const isStandardDelivery = deliveryMethod === "standard";
+  const hasDiscount = Boolean(appliedDiscount);
 
   return (
     <aside className="bg-[#eae5d8] p-6 lg:sticky lg:top-6">
-
       <h2 className="text-2xl font-primary mb-6">
         Your little pieces of nature.
       </h2>
@@ -36,10 +46,7 @@ export default function OrderSummary({
       {/* PRODUCT SUMMARY */}
       <div className="space-y-5 pb-6 border-b border-gray-300">
         {cartItems.map((item) => (
-          <div
-            key={item.id}
-            className="flex gap-4"
-          >
+          <div key={item.id} className="flex gap-4">
             <img
               src={getProductImage(item)}
               alt={item.name}
@@ -61,7 +68,8 @@ export default function OrderSummary({
 
               <p className="text-xs font-medium mt-1">
                 {formatRupiah(
-                  Number(item.price || 0) * Number(item.quantity || 0)
+                  Number(item.price || 0) *
+                    Number(item.quantity || 0)
                 )}
               </p>
             </div>
@@ -71,12 +79,12 @@ export default function OrderSummary({
 
       {/* PRICE DETAILS */}
       <div className="space-y-4 py-6 border-b border-gray-300 text-sm">
-
         <div className="flex justify-between gap-4">
           <span className="text-gray-500">Items</span>
           <span>
             {cartItems.reduce(
-              (sum, item) => sum + Number(item.quantity || 0),
+              (sum, item) =>
+                sum + Number(item.quantity || 0),
               0
             )}{" "}
             items
@@ -88,9 +96,15 @@ export default function OrderSummary({
           <span>{formatRupiah(subtotal)}</span>
         </div>
 
+        {hasDiscount && (
+          <div className="flex justify-between gap-4 text-green-800">
+            <span>Discount ({appliedDiscount.discount.code})</span>
+            <span>-{formatRupiah(discountAmount)}</span>
+          </div>
+        )}
+
         <div className="flex justify-between gap-4">
           <span className="text-gray-500">Shipping</span>
-
           <span className="text-right">
             {isStandardDelivery
               ? "To be confirmed"
@@ -123,17 +137,79 @@ export default function OrderSummary({
       )}
 
       {/* DISCOUNT CODE */}
-      <div className="flex bg-white mb-5 opacity-60">
-        <input
-          type="text"
-          placeholder="Gift card or discount code"
-          className="w-full min-w-0 p-3 text-xs outline-none"
-          disabled
-        />
+      <div className="mb-6">
+        <label
+          htmlFor="discount-code"
+          className="block text-xs font-medium mb-2"
+        >
+          Gift card or discount code
+        </label>
 
-        <span className="px-4 flex items-center text-xs text-gray-400">
-          Apply
-        </span>
+        {!hasDiscount ? (
+          <div className="flex bg-white">
+            <input
+              id="discount-code"
+              type="text"
+              value={promoCode}
+              onChange={(e) => setPromoCode(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  onApplyDiscount();
+                }
+              }}
+              placeholder="Enter discount code"
+              disabled={isSubmitting || isApplyingDiscount}
+              className="w-full min-w-0 p-3 text-xs outline-none uppercase disabled:bg-gray-100"
+            />
+
+            <button
+              type="button"
+              onClick={onApplyDiscount}
+              disabled={
+                isSubmitting ||
+                isApplyingDiscount ||
+                !promoCode.trim()
+              }
+              className="px-4 text-xs font-medium text-[#284d3b] hover:bg-gray-100 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isApplyingDiscount ? "Checking..." : "Apply"}
+            </button>
+          </div>
+        ) : (
+          <div className="bg-white p-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-green-800">
+                <span className="mr-2">✓</span>
+                {appliedDiscount.discount.code}
+              </p>
+
+              <p className="text-xs text-gray-500 mt-1">
+                Discount successfully applied.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={onRemoveDiscount}
+              disabled={isSubmitting}
+              className="text-xs underline text-red-700 hover:text-red-900 shrink-0 disabled:opacity-50"
+            >
+              Remove
+            </button>
+          </div>
+        )}
+
+        {promoMessage && (
+          <p
+            role="status"
+            className={`text-xs mt-2 ${
+              promoError ? "text-red-700" : "text-green-800"
+            }`}
+          >
+            {promoMessage}
+          </p>
+        )}
       </div>
 
       {/* SUBMIT BUTTON */}
@@ -154,7 +230,6 @@ export default function OrderSummary({
 
       {/* BRAND PROMISE */}
       <div className="space-y-5 mt-10">
-
         <div className="flex gap-3">
           <span>♧</span>
           <div>
@@ -190,7 +265,6 @@ export default function OrderSummary({
             </p>
           </div>
         </div>
-
       </div>
     </aside>
   );

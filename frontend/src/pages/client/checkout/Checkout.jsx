@@ -64,7 +64,6 @@ const initialFormData = {
 
 export default function Checkout() {
   const { cartItems, updateQuantity, clearCart } = useCart();
-
   const { token } = useAuth();
 
   const [deliveryMethod, setDeliveryMethod] = useState("standard");
@@ -74,6 +73,20 @@ export default function Checkout() {
   const [errorMessage, setErrorMessage] = useState("");
   const [orderResult, setOrderResult] = useState(null);
 
+  // ==========================================
+  // DISCOUNT STATES
+  // ==========================================
+
+  const [promoCode, setPromoCode] = useState("");
+  const [appliedDiscount, setAppliedDiscount] = useState(null);
+  const [isApplyingDiscount, setIsApplyingDiscount] = useState(false);
+  const [promoMessage, setPromoMessage] = useState("");
+  const [promoError, setPromoError] = useState(false);
+
+  // ==========================================
+  // PRICE CALCULATION
+  // ==========================================
+
   const subtotal = cartItems.reduce(
     (total, item) =>
       total + Number(item.price || 0) * Number(item.quantity || 0),
@@ -82,7 +95,90 @@ export default function Checkout() {
 
   // Ongkir dikonfirmasi admin setelah pesanan masuk.
   const deliveryFee = 0;
-  const total = subtotal + deliveryFee;
+
+  // Discount is valid only for the subtotal used during validation.
+  // If cart quantity or contents change, the customer must reapply it.
+  const isDiscountValid =
+    appliedDiscount && Number(appliedDiscount.subtotal) === Number(subtotal);
+
+  const discountAmount = isDiscountValid
+    ? Number(appliedDiscount.discount_amount || 0)
+    : 0;
+
+  const total = Math.max(0, subtotal + deliveryFee - discountAmount);
+
+  // ==========================================
+  // APPLY DISCOUNT
+  // ==========================================
+
+  const handleApplyDiscount = async () => {
+    setPromoMessage("");
+    setPromoError(false);
+
+    if (!promoCode.trim()) {
+      setPromoError(true);
+      setPromoMessage("Please enter a discount code.");
+      return;
+    }
+
+    if (subtotal <= 0) {
+      setPromoError(true);
+      setPromoMessage("Your order subtotal is invalid.");
+      return;
+    }
+
+    setIsApplyingDiscount(true);
+
+    try {
+      const response = await fetch(`${API_URL}/discounts/validate`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token && {
+            Authorization: `Bearer ${token}`,
+          }),
+        },
+        body: JSON.stringify({
+          code: promoCode.trim(),
+          subtotal,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Unable to apply discount code.");
+      }
+
+      setAppliedDiscount(data);
+      setPromoCode(data.discount.code);
+      setPromoError(false);
+      setPromoMessage(data.message || "Discount applied successfully.");
+    } catch (error) {
+      console.error("Apply discount error:", error);
+
+      setAppliedDiscount(null);
+      setPromoError(true);
+      setPromoMessage(error.message || "Failed to validate discount code.");
+    } finally {
+      setIsApplyingDiscount(false);
+    }
+  };
+
+  // ==========================================
+  // REMOVE DISCOUNT
+  // ==========================================
+
+  const handleRemoveDiscount = () => {
+    setAppliedDiscount(null);
+    setPromoCode("");
+    setPromoMessage("");
+    setPromoError(false);
+  };
+
+  // ==========================================
+  // SUBMIT ORDER
+  // ==========================================
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -114,7 +210,7 @@ export default function Checkout() {
       }
     }
 
-    // Validasi stok sebelum mengirim pesanan.
+    // Validate stock before submitting order.
     const invalidItem = cartItems.find(
       (item) =>
         !Number.isInteger(Number(item.quantity)) ||
@@ -125,6 +221,14 @@ export default function Checkout() {
     if (invalidItem) {
       setErrorMessage(
         `Invalid quantity for ${invalidItem.name}. Available stock: ${invalidItem.stock}.`,
+      );
+      return;
+    }
+
+    // Check whether the applied discount still matches the cart.
+    if (appliedDiscount && !isDiscountValid) {
+      setErrorMessage(
+        "Your cart has changed since the discount was applied. Please apply the discount code again.",
       );
       return;
     }
@@ -140,6 +244,11 @@ export default function Checkout() {
           quantity: Number(item.quantity),
         })),
       };
+
+      // Only send the code, never the discount amount.
+      if (isDiscountValid) {
+        payload.discount_code = appliedDiscount.discount.code;
+      }
 
       delete payload.agreed_to_terms;
 
@@ -160,7 +269,7 @@ export default function Checkout() {
         throw new Error(data.message || "Failed to create order.");
       }
 
-      // Kosongkan cart hanya setelah pesanan berhasil dibuat.
+      // Clear cart only after successful order creation.
       setOrderResult(data.order);
       clearCart();
     } catch (error) {
@@ -173,6 +282,10 @@ export default function Checkout() {
       setIsSubmitting(false);
     }
   };
+
+  // ==========================================
+  // EMPTY CART
+  // ==========================================
 
   if (!cartItems.length && !orderResult) {
     return (
@@ -196,6 +309,10 @@ export default function Checkout() {
       </main>
     );
   }
+
+  // ==========================================
+  // CHECKOUT PAGE
+  // ==========================================
 
   return (
     <>
@@ -276,6 +393,27 @@ export default function Checkout() {
                   </p>
 
                   <p>
+                    Subtotal:{" "}
+                    <strong>{formatRupiah(orderResult.subtotal)}</strong>
+                  </p>
+
+                  {Number(orderResult.discount_amount) > 0 && (
+                    <>
+                      <p>
+                        Discount code:{" "}
+                        <strong>{orderResult.discount_code}</strong>
+                      </p>
+
+                      <p>
+                        Discount:{" "}
+                        <strong>
+                          -{formatRupiah(orderResult.discount_amount)}
+                        </strong>
+                      </p>
+                    </>
+                  )}
+
+                  <p>
                     Total: <strong>{formatRupiah(orderResult.total)}</strong>
                   </p>
 
@@ -351,6 +489,25 @@ export default function Checkout() {
                     total={total}
                     deliveryMethod={deliveryMethod}
                     isSubmitting={isSubmitting}
+                    promoCode={promoCode}
+                    setPromoCode={(value) => {
+                      setPromoCode(value);
+                      setPromoMessage("");
+                      setPromoError(false);
+                    }}
+                    appliedDiscount={isDiscountValid ? appliedDiscount : null}
+                    discountAmount={discountAmount}
+                    promoMessage={
+                      appliedDiscount && !isDiscountValid
+                        ? "Your cart has changed. Please apply the code again."
+                        : promoMessage
+                    }
+                    promoError={
+                      promoError || Boolean(appliedDiscount && !isDiscountValid)
+                    }
+                    isApplyingDiscount={isApplyingDiscount}
+                    onApplyDiscount={handleApplyDiscount}
+                    onRemoveDiscount={handleRemoveDiscount}
                   />
                 </motion.div>
               </div>

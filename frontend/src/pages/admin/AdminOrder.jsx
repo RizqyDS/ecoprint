@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import {
   FiShoppingBag,
@@ -15,6 +14,7 @@ import {
   FiGift,
   FiFileText,
   FiTruck,
+  FiTag,
 } from "react-icons/fi";
 
 import AdminLayout from "../../components/admin/AdminLayout";
@@ -135,7 +135,7 @@ export default function AdminOrder() {
 
       if (selectedOrder) {
         const updatedOrder = (data.orders || []).find(
-          (order) => order.id === selectedOrder.id
+          (order) => String(order.id) === String(selectedOrder.id)
         );
 
         setSelectedOrder(updatedOrder || null);
@@ -200,7 +200,9 @@ export default function AdminOrder() {
 
       setOrders((previousOrders) =>
         previousOrders.map((order) =>
-          order.id === updatedOrder.id ? updatedOrder : order
+          String(order.id) === String(updatedOrder.id)
+            ? updatedOrder
+            : order
         )
       );
 
@@ -244,6 +246,19 @@ export default function AdminOrder() {
   const totalRevenue = orders
     .filter((order) => order.payment_status === "paid")
     .reduce((total, order) => total + Number(order.total || 0), 0);
+
+  // ==========================================
+  // DISCOUNT STATISTICS
+  // ==========================================
+
+  const discountedOrders = orders.filter(
+    (order) => Number(order.discount_amount || 0) > 0
+  );
+
+  const totalDiscountGiven = discountedOrders.reduce(
+    (total, order) => total + Number(order.discount_amount || 0),
+    0
+  );
 
   // ==========================================
   // FORMAT CURRENCY
@@ -342,11 +357,13 @@ export default function AdminOrder() {
 
       const orderNumber = (order.order_number || "").toLowerCase();
       const email = (order.email || "").toLowerCase();
+      const discountCode = (order.discount_code || "").toLowerCase();
 
       const matchSearch =
         orderNumber.includes(searchValue) ||
         customerName.includes(searchValue) ||
-        email.includes(searchValue);
+        email.includes(searchValue) ||
+        discountCode.includes(searchValue);
 
       const matchTab =
         activeTab === "all" || order.order_status === activeTab;
@@ -373,6 +390,8 @@ export default function AdminOrder() {
       "Delivery Method",
       "Items",
       "Subtotal",
+      "Discount Code",
+      "Discount Amount",
       "Shipping Fee",
       "Total",
       "Payment Status",
@@ -381,7 +400,7 @@ export default function AdminOrder() {
 
     const rows = filteredOrders.map((order) => [
       order.order_number,
-      `${order.first_name} ${order.last_name}`,
+      `${order.first_name || ""} ${order.last_name || ""}`.trim(),
       order.email,
       order.phone,
       formatDate(order.created_at),
@@ -391,6 +410,8 @@ export default function AdminOrder() {
         0
       ),
       order.subtotal,
+      order.discount_code || "",
+      order.discount_amount || 0,
       order.shipping_fee,
       order.total,
       order.payment_status,
@@ -440,6 +461,12 @@ export default function AdminOrder() {
   const isGiftOrder =
     selectedOrder?.is_gift === true ||
     selectedOrder?.is_gift === "true";
+
+  const selectedDiscountAmount = Number(
+    selectedOrder?.discount_amount || 0
+  );
+
+  const hasSelectedDiscount = selectedDiscountAmount > 0;
 
   // ==========================================
   // STATISTICS DATA
@@ -563,6 +590,43 @@ export default function AdminOrder() {
           })}
         </div>
 
+        {/* DISCOUNT SUMMARY */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="bg-[#fffefa] border border-[#deded3] rounded p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-[#858779]">
+                Orders using discount
+              </p>
+              <FiTag size={19} className="text-[#426653]" />
+            </div>
+
+            <h2 className="text-2xl text-[#284333] mt-3">
+              {isLoading ? "—" : discountedOrders.length}
+            </h2>
+
+            <p className="text-xs text-[#858779] mt-2">
+              Orders with successfully applied promo codes
+            </p>
+          </div>
+
+          <div className="bg-[#fffefa] border border-[#deded3] rounded p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-[#858779]">
+                Total discounts given
+              </p>
+              <FiTag size={19} className="text-[#426653]" />
+            </div>
+
+            <h2 className="text-2xl text-[#284333] mt-3">
+              {isLoading ? "—" : formatCurrency(totalDiscountGiven)}
+            </h2>
+
+            <p className="text-xs text-[#858779] mt-2">
+              Total discount amount across all orders
+            </p>
+          </div>
+        </div>
+
         {/* REVENUE SUMMARY */}
         <div className="bg-[#284d3b] text-white rounded p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -614,7 +678,7 @@ export default function AdminOrder() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search order ID or customer..."
+                placeholder="Search order, customer or promo code..."
                 className="bg-transparent text-sm outline-none w-full"
               />
             </div>
@@ -639,6 +703,7 @@ export default function AdminOrder() {
                   <th className="px-5 py-4">Customer</th>
                   <th className="px-5 py-4">Date</th>
                   <th className="px-5 py-4">Items</th>
+                  <th className="px-5 py-4">Promo</th>
                   <th className="px-5 py-4">Total</th>
                   <th className="px-5 py-4">Payment</th>
                   <th className="px-5 py-4">Status</th>
@@ -649,7 +714,7 @@ export default function AdminOrder() {
               <tbody>
                 {isLoading ? (
                   <tr>
-                    <td colSpan="8" className="text-center py-12 text-[#858779]">
+                    <td colSpan="9" className="text-center py-12 text-[#858779]">
                       Loading orders...
                     </td>
                   </tr>
@@ -661,6 +726,10 @@ export default function AdminOrder() {
                     const itemCount = (order.items || []).reduce(
                       (total, item) => total + Number(item.quantity || 0),
                       0
+                    );
+
+                    const discountAmount = Number(
+                      order.discount_amount || 0
                     );
 
                     return (
@@ -689,6 +758,24 @@ export default function AdminOrder() {
 
                         <td className="px-5 py-4 text-[#526354]">
                           {itemCount} items
+                        </td>
+
+                        <td className="px-5 py-4">
+                          {order.discount_code && discountAmount > 0 ? (
+                            <div>
+                              <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#e8eddf] text-[#426653] text-xs font-semibold">
+                                <FiTag size={11} />
+                                {order.discount_code}
+                              </span>
+                              <p className="text-xs text-[#426653] mt-1">
+                                -{formatCurrency(discountAmount)}
+                              </p>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-[#858779]">
+                              No promo
+                            </span>
+                          )}
                         </td>
 
                         <td className="px-5 py-4 font-medium text-[#284333]">
@@ -726,7 +813,7 @@ export default function AdminOrder() {
                   })
                 ) : (
                   <tr>
-                    <td colSpan="8" className="text-center py-12 text-[#858779]">
+                    <td colSpan="9" className="text-center py-12 text-[#858779]">
                       No orders found.
                     </td>
                   </tr>
@@ -1044,6 +1131,39 @@ export default function AdminOrder() {
                         {formatCurrency(selectedOrder.shipping_fee)}
                       </span>
                     </div>
+
+                    {/* DISCOUNT INFORMATION */}
+                    {hasSelectedDiscount && (
+                      <>
+                        <div className="border-t border-[#deded3] pt-3 flex justify-between gap-4 text-sm">
+                          <div>
+                            <span className="text-[#858779]">
+                              Promo discount
+                            </span>
+
+                            {selectedOrder.discount_code && (
+                              <p className="flex items-center gap-1 text-xs text-[#426653] mt-1 font-medium">
+                                <FiTag size={12} />
+                                {selectedOrder.discount_code}
+                              </p>
+                            )}
+                          </div>
+
+                          <span className="font-medium text-[#426653]">
+                            -{formatCurrency(selectedDiscountAmount)}
+                          </span>
+                        </div>
+                      </>
+                    )}
+
+                    {!hasSelectedDiscount && (
+                      <div className="flex justify-between gap-4 text-sm">
+                        <span className="text-[#858779]">Promo discount</span>
+                        <span className="text-[#858779]">
+                          {formatCurrency(0)}
+                        </span>
+                      </div>
+                    )}
 
                     <div className="border-t border-[#deded3] pt-3 flex justify-between gap-4">
                       <span className="font-semibold text-[#284333]">

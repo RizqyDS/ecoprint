@@ -10,6 +10,7 @@ const orderRoutes = require("./routes/orderRoutes");
 const stockMovementRoutes = require("./routes/stockMovementRoutes");
 const settingsRoutes = require("./routes/settingsRoutes");
 const customerRoutes = require("./routes/customerRoutes");
+const discountRoutes = require("./routes/discountRoutes");
 
 const app = express();
 
@@ -65,5 +66,7 @@ app.use("/api/stock-movements", stockMovementRoutes);
 app.use("/api/settings", settingsRoutes);
 // Customer routes
 app.use("/api/customers", customerRoutes);
+// Discount
+app.use("/api/discounts", discountRoutes);
 
 module.exports = app;

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -49,8 +48,7 @@ const statusStyle = (status) => {
   };
 
   return (
-    styles[String(status || "").toLowerCase()] ||
-    "bg-gray-100 text-gray-700"
+    styles[String(status || "").toLowerCase()] || "bg-gray-100 text-gray-700"
   );
 };
 
@@ -119,7 +117,7 @@ export default function OrderDetail() {
   // CANCEL ORDER
   const handleCancelOrder = async () => {
     const confirmed = window.confirm(
-      "Are you sure you want to cancel this order? This action cannot be undone."
+      "Are you sure you want to cancel this order? This action cannot be undone.",
     );
 
     if (!confirmed) return;
@@ -128,15 +126,12 @@ export default function OrderDetail() {
     setCancelMessage("");
 
     try {
-      const response = await fetch(
-        `${API_URL}/orders/my-orders/${id}/cancel`,
-        {
-          method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const response = await fetch(`${API_URL}/orders/my-orders/${id}/cancel`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
       const data = await response.json();
 
@@ -152,7 +147,7 @@ export default function OrderDetail() {
       setCancelMessage("Your order has been cancelled successfully.");
     } catch (error) {
       setCancelMessage(
-        error.message || "Unable to cancel this order. Please try again."
+        error.message || "Unable to cancel this order. Please try again.",
       );
     } finally {
       setIsCancelling(false);
@@ -169,8 +164,10 @@ export default function OrderDetail() {
   ].filter(Boolean);
 
   const canCancelOrder =
-    order?.order_status === "pending" &&
-    order?.payment_status === "unpaid";
+    order?.order_status === "pending" && order?.payment_status === "unpaid";
+
+  const discountAmount = Number(order?.discount_amount || 0);
+  const hasDiscount = discountAmount > 0;
 
   return (
     <main className="bg-primary text-secondary min-h-screen">
@@ -195,9 +192,7 @@ export default function OrderDetail() {
             {" / ORDER DETAIL"}
           </p>
 
-          <h1 className="text-4xl md:text-5xl font-primary">
-            Order Details
-          </h1>
+          <h1 className="text-4xl md:text-5xl font-primary">Order Details</h1>
 
           <p className="text-sm text-gray-500 mt-3">
             Complete information about your Arkaz order.
@@ -214,9 +209,7 @@ export default function OrderDetail() {
         {/* LOADING */}
         {loading && (
           <div className="py-20 text-center">
-            <p className="text-sm text-gray-500">
-              Loading order details...
-            </p>
+            <p className="text-sm text-gray-500">Loading order details...</p>
           </div>
         )}
 
@@ -243,9 +236,7 @@ export default function OrderDetail() {
             <div className="border border-gray-200 p-5 md:p-7 bg-white/40">
               <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-5">
                 <div>
-                  <p className="text-xs text-gray-500 mb-2">
-                    ORDER NUMBER
-                  </p>
+                  <p className="text-xs text-gray-500 mb-2">ORDER NUMBER</p>
 
                   <h2 className="text-lg font-semibold break-all">
                     {order.order_number}
@@ -281,13 +272,11 @@ export default function OrderDetail() {
             {/* CANCEL ORDER BUTTON */}
             {canCancelOrder && (
               <div className="border border-gray-200 p-5 md:p-6">
-                <h3 className="font-semibold mb-2">
-                  Cancel This Order
-                </h3>
+                <h3 className="font-semibold mb-2">Cancel This Order</h3>
 
                 <p className="text-sm text-gray-500 mb-5">
-                  You can cancel this order while it is still pending
-                  and payment has not been made.
+                  You can cancel this order while it is still pending and
+                  payment has not been made.
                 </p>
 
                 <button
@@ -304,49 +293,37 @@ export default function OrderDetail() {
             {/* CUSTOMER INFORMATION */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
               <div className="border border-gray-200 p-5 md:p-7">
-                <h3 className="font-semibold mb-5">
-                  Customer Information
-                </h3>
+                <h3 className="font-semibold mb-5">Customer Information</h3>
 
                 <div className="space-y-4 text-sm">
                   <div>
-                    <p className="text-xs text-gray-500 mb-1">
-                      Full Name
-                    </p>
+                    <p className="text-xs text-gray-500 mb-1">Full Name</p>
                     <p>
                       {order.first_name} {order.last_name}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs text-gray-500 mb-1">
-                      Email
-                    </p>
+                    <p className="text-xs text-gray-500 mb-1">Email</p>
                     <p className="break-all">{order.email}</p>
                   </div>
 
                   <div>
-                    <p className="text-xs text-gray-500 mb-1">
-                      Phone
-                    </p>
+                    <p className="text-xs text-gray-500 mb-1">Phone</p>
                     <p>{order.phone}</p>
                   </div>
                 </div>
               </div>
 
               <div className="border border-gray-200 p-5 md:p-7">
-                <h3 className="font-semibold mb-5">
-                  Delivery Information
-                </h3>
+                <h3 className="font-semibold mb-5">Delivery Information</h3>
 
                 <div className="space-y-4 text-sm">
                   <div>
                     <p className="text-xs text-gray-500 mb-1">
                       Delivery Method
                     </p>
-                    <p className="capitalize">
-                      {order.delivery_method}
-                    </p>
+                    <p className="capitalize">{order.delivery_method}</p>
                   </div>
 
                   <div>
@@ -366,15 +343,11 @@ export default function OrderDetail() {
                     <p className="text-xs text-gray-500 mb-1">
                       Preferred Dispatch Date
                     </p>
-                    <p>
-                      {formatDateOnly(order.preferred_dispatch_date)}
-                    </p>
+                    <p>{formatDateOnly(order.preferred_dispatch_date)}</p>
                   </div>
 
                   <div>
-                    <p className="text-xs text-gray-500 mb-1">
-                      Need By Date
-                    </p>
+                    <p className="text-xs text-gray-500 mb-1">Need By Date</p>
                     <p>{formatDateOnly(order.need_by_date)}</p>
                   </div>
                 </div>
@@ -383,9 +356,7 @@ export default function OrderDetail() {
 
             {/* ORDER ITEMS */}
             <div className="border border-gray-200 p-5 md:p-7">
-              <h3 className="font-semibold mb-6">
-                Ordered Products
-              </h3>
+              <h3 className="font-semibold mb-6">Ordered Products</h3>
 
               <div className="space-y-5">
                 {(order.items || []).map((item) => (
@@ -394,9 +365,7 @@ export default function OrderDetail() {
                     className="flex flex-col sm:flex-row sm:justify-between gap-3 border-b border-gray-100 pb-5"
                   >
                     <div>
-                      <p className="font-medium text-sm">
-                        {item.product_name}
-                      </p>
+                      <p className="font-medium text-sm">{item.product_name}</p>
 
                       <p className="text-xs text-gray-500 mt-1">
                         {formatRupiah(item.product_price)} × {item.quantity}
@@ -411,53 +380,69 @@ export default function OrderDetail() {
               </div>
 
               <div className="max-w-sm ml-auto mt-6 space-y-3 text-sm">
+                {/* SUBTOTAL */}
                 <div className="flex justify-between">
                   <span className="text-gray-500">Subtotal</span>
                   <span>{formatRupiah(order.subtotal)}</span>
                 </div>
 
+                {/* SHIPPING FEE */}
                 <div className="flex justify-between">
                   <span className="text-gray-500">Shipping Fee</span>
                   <span>{formatRupiah(order.shipping_fee)}</span>
                 </div>
 
+                {/* PROMO DISCOUNT */}
+                <div className="flex justify-between gap-4">
+                  <div>
+                    <span className="text-gray-500">Promo Discount</span>
+
+                    {hasDiscount && order.discount_code && (
+                      <p className="text-xs text-green-700 font-medium mt-1">
+                        {order.discount_code}
+                      </p>
+                    )}
+                  </div>
+
+                  <span
+                    className={`font-medium ${
+                      hasDiscount ? "text-green-700" : "text-gray-500"
+                    }`}
+                  >
+                    {hasDiscount
+                      ? `-${formatRupiah(discountAmount)}`
+                      : formatRupiah(0)}
+                  </span>
+                </div>
+
+                {/* TOTAL */}
                 <div className="flex justify-between border-t border-gray-200 pt-4 font-semibold">
                   <span>Total</span>
-                  <span className="text-lg">
-                    {formatRupiah(order.total)}
-                  </span>
+                  <span className="text-lg">{formatRupiah(order.total)}</span>
                 </div>
               </div>
             </div>
 
             {/* ADDITIONAL INFORMATION */}
             <div className="border border-gray-200 p-5 md:p-7">
-              <h3 className="font-semibold mb-5">
-                Additional Information
-              </h3>
+              <h3 className="font-semibold mb-5">Additional Information</h3>
 
               <div className="space-y-4 text-sm">
                 <div>
-                  <p className="text-xs text-gray-500 mb-1">
-                    Is this a gift?
-                  </p>
+                  <p className="text-xs text-gray-500 mb-1">Is this a gift?</p>
                   <p>{order.is_gift ? "Yes" : "No"}</p>
                 </div>
 
                 {order.gift_note && (
                   <div>
-                    <p className="text-xs text-gray-500 mb-1">
-                      Gift Note
-                    </p>
+                    <p className="text-xs text-gray-500 mb-1">Gift Note</p>
                     <p>{order.gift_note}</p>
                   </div>
                 )}
 
                 {order.order_notes && (
                   <div>
-                    <p className="text-xs text-gray-500 mb-1">
-                      Order Notes
-                    </p>
+                    <p className="text-xs text-gray-500 mb-1">Order Notes</p>
                     <p>{order.order_notes}</p>
                   </div>
                 )}

@@ -44,6 +44,7 @@ const createOrder = async (req, res) => {
       gift_note,
       order_notes,
       items,
+      discount_code,
     } = req.body;
 
     // Validate customer information
@@ -55,7 +56,6 @@ const createOrder = async (req, res) => {
     }
 
     const normalizedEmail = String(email).trim().toLowerCase();
-
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailRegex.test(normalizedEmail)) {
@@ -119,7 +119,7 @@ const createOrder = async (req, res) => {
       quantity,
     }));
 
-    // Connect database
+    // Connect database and begin transaction
     client = await pool.connect();
 
     await client.query("BEGIN");
@@ -147,20 +147,24 @@ const createOrder = async (req, res) => {
       productsResult.rows.map((product) => [String(product.id), product]),
     );
 
-    // Validate products and calculate subtotal
+    // Validate products and calculate subtotal from database prices
     for (const item of requestedItems) {
       const product = products.get(String(item.product_id));
 
       if (!product) {
-        throw new Error(
+        const error = new Error(
           `Product with ID ${item.product_id} was not found or is inactive.`,
         );
+        error.statusCode = 400;
+        throw error;
       }
 
       if (Number(product.stock) < item.quantity) {
-        throw new Error(
+        const error = new Error(
           `Insufficient stock for ${product.name}. Available: ${product.stock}, Requested: ${item.quantity}.`,
         );
+        error.statusCode = 400;
+        throw error;
       }
 
       const productPrice = Number(product.price);
@@ -177,19 +181,117 @@ const createOrder = async (req, res) => {
       });
     }
 
+    subtotal = Math.round(subtotal * 100) / 100;
+
     // Shipping fee will be confirmed by admin later
     const shippingFee = 0;
-    const total = subtotal + shippingFee;
+
+    // ==========================================
+    // VALIDATE AND CALCULATE DISCOUNT
+    // ==========================================
+
+    let discountId = null;
+    let appliedDiscountCode = null;
+    let discountAmount = 0;
+
+    if (discount_code && String(discount_code).trim()) {
+      const normalizedCode = String(discount_code).trim().toUpperCase();
+
+      // Lock discount row to prevent simultaneous over-redemption
+      const discountResult = await client.query(
+        `SELECT *
+         FROM discounts
+         WHERE UPPER(code) = $1
+         FOR UPDATE`,
+        [normalizedCode],
+      );
+
+      if (discountResult.rows.length === 0) {
+        const error = new Error("Discount code not found.");
+        error.statusCode = 400;
+        throw error;
+      }
+
+      const discount = discountResult.rows[0];
+      const now = new Date();
+
+      if (!discount.is_active) {
+        const error = new Error("This discount code is inactive.");
+        error.statusCode = 400;
+        throw error;
+      }
+
+      if (new Date(discount.starts_at) > now) {
+        const error = new Error("This discount code is not available yet.");
+        error.statusCode = 400;
+        throw error;
+      }
+
+      if (discount.expires_at && new Date(discount.expires_at) <= now) {
+        const error = new Error("This discount code has expired.");
+        error.statusCode = 400;
+        throw error;
+      }
+
+      if (
+        discount.usage_limit !== null &&
+        Number(discount.usage_count) >= Number(discount.usage_limit)
+      ) {
+        const error = new Error(
+          "This discount code has reached its usage limit.",
+        );
+        error.statusCode = 400;
+        throw error;
+      }
+
+      if (subtotal < Number(discount.min_purchase)) {
+        const minimum = Number(discount.min_purchase).toLocaleString("id-ID");
+
+        const error = new Error(`Minimum purchase is Rp${minimum}.`);
+        error.statusCode = 400;
+        throw error;
+      }
+
+      if (discount.discount_type === "percentage") {
+        discountAmount = (subtotal * Number(discount.discount_value)) / 100;
+
+        if (discount.max_discount !== null) {
+          discountAmount = Math.min(
+            discountAmount,
+            Number(discount.max_discount),
+          );
+        }
+      } else if (discount.discount_type === "fixed") {
+        discountAmount = Number(discount.discount_value);
+      } else {
+        const error = new Error("Invalid discount type.");
+        error.statusCode = 400;
+        throw error;
+      }
+
+      discountAmount = Math.min(Math.max(discountAmount, 0), subtotal);
+
+      discountAmount = Math.round(discountAmount * 100) / 100;
+
+      discountId = discount.id;
+      appliedDiscountCode = discount.code;
+    }
+
+    const total = Math.max(
+      0,
+      Math.round((subtotal + shippingFee - discountAmount) * 100) / 100,
+    );
+
+    // Get logged-in customer ID.
+    // Guest checkout keeps user_id as NULL.
+    const userId = req.user?.role === "customer" ? req.user.id : null;
 
     const orderNumber = generateOrderNumber();
 
-    // Create order
+    // ==========================================
+    // CREATE ORDER
+    // ==========================================
 
-    // Get logged-in customer ID.
-    // Guest checkout will keep user_id as NULL.
-    const userId = req.user?.role === "customer" ? req.user.id : null;
-
-    // Create order
     const orderResult = await client.query(
       `INSERT INTO orders (
         order_number,
@@ -208,6 +310,9 @@ const createOrder = async (req, res) => {
         need_by_date,
         subtotal,
         shipping_fee,
+        discount_id,
+        discount_code,
+        discount_amount,
         total,
         currency,
         shipping_status,
@@ -223,9 +328,9 @@ const createOrder = async (req, res) => {
         $1, $2, $3, $4, $5,
         $6, $7, $8, $9, $10,
         $11, $12, $13, $14,
-        $15, $16, $17, $18,
-        $19, $20, $21, $22,
-        $23, $24, $25, FALSE
+        $15, $16, $17, $18, $19,
+        $20, $21, $22, $23, $24,
+        $25, $26, $27, $28, FALSE
       )
       RETURNING *`,
       [
@@ -245,6 +350,9 @@ const createOrder = async (req, res) => {
         need_by_date || null,
         subtotal,
         shippingFee,
+        discountId,
+        appliedDiscountCode,
+        discountAmount,
         total,
         "IDR",
         delivery_method === "pickup" ? "confirmed" : "pending",
@@ -259,7 +367,10 @@ const createOrder = async (req, res) => {
 
     const order = orderResult.rows[0];
 
-    // Create order items
+    // ==========================================
+    // CREATE ORDER ITEMS
+    // ==========================================
+
     for (const item of orderItems) {
       await client.query(
         `INSERT INTO order_items (
@@ -282,7 +393,47 @@ const createOrder = async (req, res) => {
       );
     }
 
-    // Complete transaction
+    // ==========================================
+    // RECORD DISCOUNT USAGE
+    // ==========================================
+
+    if (discountId !== null) {
+      // Increment usage count while discount row is locked
+      await client.query(
+        `UPDATE discounts
+         SET
+           usage_count = usage_count + 1,
+           updated_at = NOW()
+         WHERE id = $1`,
+        [discountId],
+      );
+
+      // Save discount usage history
+      await client.query(
+        `INSERT INTO discount_usages (
+          discount_id,
+          order_id,
+          discount_code,
+          customer_id,
+          customer_email,
+          discount_amount
+        )
+        VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          discountId,
+          order.id,
+          appliedDiscountCode,
+          userId,
+          normalizedEmail,
+          discountAmount,
+        ],
+      );
+    }
+
+    // ==========================================
+    // COMMIT TRANSACTION
+    // ==========================================
+
     await client.query("COMMIT");
     transactionStarted = false;
 
@@ -294,6 +445,9 @@ const createOrder = async (req, res) => {
         order_number: order.order_number,
         subtotal: order.subtotal,
         shipping_fee: order.shipping_fee,
+        discount_id: order.discount_id,
+        discount_code: order.discount_code,
+        discount_amount: order.discount_amount,
         total: order.total,
         currency: order.currency,
         order_status: order.order_status,
@@ -304,13 +458,16 @@ const createOrder = async (req, res) => {
     });
   } catch (error) {
     if (client && transactionStarted) {
-      await client.query("ROLLBACK");
-      transactionStarted = false;
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Create order rollback error:", rollbackError);
+      }
     }
 
     console.error("Create order error:", error);
 
-    return res.status(400).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
       message: error.message || "Failed to create order.",
     });
@@ -348,6 +505,8 @@ const getAllOrders = async (req, res) => {
 
         o.subtotal,
         o.shipping_fee,
+        o.discount_code,
+        o.discount_amount,
         o.total,
         o.currency,
 
@@ -498,6 +657,8 @@ const getMyOrderById = async (req, res) => {
         o.need_by_date,
         o.subtotal,
         o.shipping_fee,
+        o.discount_code,
+        o.discount_amount,
         o.total,
         o.currency,
         o.shipping_status,
@@ -557,7 +718,6 @@ const getMyOrderById = async (req, res) => {
   }
 };
 
-
 // ==========================================
 // CANCEL MY ORDER (CUSTOMER)
 // ==========================================
@@ -592,7 +752,7 @@ const cancelMyOrder = async (req, res) => {
        WHERE id = $1
          AND user_id = $2
        FOR UPDATE`,
-      [id, req.user.id]
+      [id, req.user.id],
     );
 
     if (orderResult.rows.length === 0) {
@@ -606,7 +766,7 @@ const cancelMyOrder = async (req, res) => {
     // Only pending orders can be cancelled
     if (order.order_status !== "pending") {
       const error = new Error(
-        `This order cannot be cancelled because its status is ${order.order_status}.`
+        `This order cannot be cancelled because its status is ${order.order_status}.`,
       );
 
       error.statusCode = 400;
@@ -617,7 +777,7 @@ const cancelMyOrder = async (req, res) => {
     // Refund handling must be managed separately.
     if (order.payment_status !== "unpaid") {
       const error = new Error(
-        "This order cannot be cancelled because payment has already been made. Please contact Arkaz Studio."
+        "This order cannot be cancelled because payment has already been made. Please contact Arkaz Studio.",
       );
 
       error.statusCode = 400;
@@ -627,7 +787,7 @@ const cancelMyOrder = async (req, res) => {
     // A pending order should not have deducted inventory.
     if (order.inventory_deducted) {
       const error = new Error(
-        "This order requires inventory review before cancellation. Please contact Arkaz Studio."
+        "This order requires inventory review before cancellation. Please contact Arkaz Studio.",
       );
 
       error.statusCode = 409;
@@ -642,7 +802,7 @@ const cancelMyOrder = async (req, res) => {
          updated_at = CURRENT_TIMESTAMP
        WHERE id = $1
        RETURNING *`,
-      [id]
+      [id],
     );
 
     await client.query("COMMIT");
@@ -674,7 +834,6 @@ const cancelMyOrder = async (req, res) => {
     }
   }
 };
-
 
 // ==========================================
 // GET ORDER DETAIL BY ID (ADMIN)
@@ -713,6 +872,8 @@ const getOrderById = async (req, res) => {
 
         o.subtotal,
         o.shipping_fee,
+        o.discount_code,
+        o.discount_amount,
         o.total,
         o.currency,
 
