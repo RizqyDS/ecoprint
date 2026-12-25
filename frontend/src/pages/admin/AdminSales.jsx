@@ -1,12 +1,13 @@
-import { useMemo } from "react";
-import { Link } from "react-router-dom";
-
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  FiDownload,
+  FiDollarSign,
+  FiShoppingBag,
+  FiTrendingUp,
+  FiCreditCard,
+  FiRefreshCw,
+  FiPackage,
   FiCalendar,
-  FiChevronDown,
-  FiArrowUpRight,
-  FiExternalLink,
+  FiAlertCircle,
 } from "react-icons/fi";
 
 import {
@@ -15,138 +16,310 @@ import {
   LinearScale,
   PointElement,
   LineElement,
+  BarElement,
   Tooltip,
   Legend,
+  Filler,
 } from "chart.js";
 
-import { Line } from "react-chartjs-2";
-
+import { Line, Bar } from "react-chartjs-2";
 import AdminLayout from "../../components/admin/AdminLayout";
-import productsData from "../../data/products";
 
 ChartJS.register(
   CategoryScale,
   LinearScale,
   PointElement,
   LineElement,
+  BarElement,
   Tooltip,
-  Legend
+  Legend,
+  Filler
 );
 
-// CURRENCY FORMAT
-const formatCurrency = (amount) => {
-  return new Intl.NumberFormat("en-US", {
+const API_URL = "http://localhost:5001/api";
+
+const formatCurrency = (value) =>
+  new Intl.NumberFormat("id-ID", {
     style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
+    currency: "IDR",
     maximumFractionDigits: 0,
-  }).format(amount);
+  }).format(Number(value) || 0);
+
+const formatDate = (date) => {
+  if (!date) return "-";
+
+  return new Date(date).toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 };
 
-// SAMPLE DAILY SALES
-const salesData = [
-  0, 180, 320, 270, 150, 420, 360, 550, 470,
-  650, 590, 850, 720, 950, 870, 1050, 960, 1200,
-];
+const getOrderDate = (order) => {
+  const date = new Date(order.created_at);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
 
-const previousSalesData = [
-  0, 150, 280, 240, 170, 620, 530, 680, 520,
-  760, 900, 820, 700, 980, 1080, 960, 1120, 1150,
-];
+const getStatusStyle = (status) => {
+  const styles = {
+    completed: "bg-green-100 text-green-700",
+    shipped: "bg-blue-100 text-blue-700",
+    processing: "bg-purple-100 text-purple-700",
+    confirmed: "bg-indigo-100 text-indigo-700",
+    pending: "bg-yellow-100 text-yellow-700",
+    cancelled: "bg-red-100 text-red-700",
+    paid: "bg-green-100 text-green-700",
+    unpaid: "bg-orange-100 text-orange-700",
+  };
 
-const salesLabels = [
-  "Oct 1", "Oct 2", "Oct 3", "Oct 4", "Oct 5",
-  "Oct 6", "Oct 7", "Oct 8", "Oct 9", "Oct 10",
-  "Oct 11", "Oct 12", "Oct 13", "Oct 14",
-  "Oct 15", "Oct 16", "Oct 17", "Oct 18",
-];
+  return styles[String(status || "").toLowerCase()] ||
+    "bg-gray-100 text-gray-600";
+};
 
-// SAMPLE COLLECTION DATA
-const collectionData = [
-  {
-    name: "Wear & Carry",
-    amount: 6742,
-    percentage: 54,
-    color: "#284d3b",
-  },
-  {
-    name: "Home & Living",
-    amount: 3996,
-    percentage: 32,
-    color: "#91a184",
-  },
-  {
-    name: "Paper & Gifts",
-    amount: 1748,
-    percentage: 14,
-    color: "#c4b79c",
-  },
-];
+const getPeriodStart = (period) => {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
 
-// SAMPLE BESTSELLING PRODUCTS
-const bestsellingData = [
-  {
-    id: 1,
-    sold: 64,
-    revenue: 4352,
-    available: 8,
-  },
-  {
-    id: 2,
-    sold: 48,
-    revenue: 2016,
-    available: 24,
-  },
-  {
-    id: 3,
-    sold: 37,
-    revenue: 1998,
-    available: 12,
-  },
-];
+  if (period === "7") {
+    date.setDate(date.getDate() - 6);
+  } else if (period === "30") {
+    date.setDate(date.getDate() - 29);
+  } else if (period === "90") {
+    date.setDate(date.getDate() - 89);
+  } else if (period === "12") {
+    date.setMonth(date.getMonth() - 11);
+    date.setDate(1);
+  } else {
+    return null;
+  }
+
+  return date;
+};
+
+const getChartData = (orders, period) => {
+  const now = new Date();
+  let buckets = [];
+
+  if (period === "7" || period === "30" || period === "90") {
+    const days = Number(period);
+
+    for (let i = days - 1; i >= 0; i--) {
+      const date = new Date(now);
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() - i);
+
+      const key = [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0"),
+      ].join("-");
+
+      buckets.push({
+        key,
+        label: date.toLocaleDateString("id-ID", {
+          day: "numeric",
+          month: "short",
+        }),
+        revenue: 0,
+        orders: 0,
+      });
+    }
+  } else {
+    const earliestOrder = orders
+      .map(getOrderDate)
+      .filter(Boolean)
+      .sort((a, b) => a - b)[0];
+
+    const start = period === "12"
+      ? new Date(now.getFullYear(), now.getMonth() - 11, 1)
+      : earliestOrder
+        ? new Date(earliestOrder.getFullYear(), earliestOrder.getMonth(), 1)
+        : new Date(now.getFullYear(), now.getMonth() - 11, 1);
+
+    const current = new Date(start.getFullYear(), start.getMonth(), 1);
+
+    while (current <= now) {
+      const key = `${current.getFullYear()}-${String(
+        current.getMonth() + 1
+      ).padStart(2, "0")}`;
+
+      buckets.push({
+        key,
+        label: current.toLocaleDateString("id-ID", {
+          month: "short",
+          year: "2-digit",
+        }),
+        revenue: 0,
+        orders: 0,
+      });
+
+      current.setMonth(current.getMonth() + 1);
+    }
+  }
+
+  orders.forEach((order) => {
+    const date = getOrderDate(order);
+    if (!date) return;
+
+    const key =
+      period === "7" || period === "30" || period === "90"
+        ? [
+            date.getFullYear(),
+            String(date.getMonth() + 1).padStart(2, "0"),
+            String(date.getDate()).padStart(2, "0"),
+          ].join("-")
+        : `${date.getFullYear()}-${String(
+            date.getMonth() + 1
+          ).padStart(2, "0")}`;
+
+    const bucket = buckets.find((item) => item.key === key);
+    if (!bucket) return;
+
+    if (order.order_status !== "cancelled") {
+      bucket.orders += 1;
+    }
+
+    if (
+      order.payment_status === "paid" &&
+      order.order_status !== "cancelled"
+    ) {
+      bucket.revenue += Number(order.total) || 0;
+    }
+  });
+
+  return buckets;
+};
+
+function StatCard({ title, value, subtitle, icon: Icon, color }) {
+  return (
+    <div className="bg-white rounded-2xl border border-[#e8e9e1] p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm text-[#858779]">{title}</p>
+          <h3 className="text-xl lg:text-2xl font-bold text-[#284333] mt-2 break-words">
+            {value}
+          </h3>
+          <p className="text-xs text-[#858779] mt-2">{subtitle}</p>
+        </div>
+
+        <div className={`p-3 rounded-xl ${color}`}>
+          <Icon size={21} />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminSales() {
-  const products = productsData;
+  const [orders, setOrders] = useState([]);
+  const [period, setPeriod] = useState("30");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // MATCH PRODUCT DATA
-  const bestsellingProducts = useMemo(() => {
-    return bestsellingData.map((item) => {
-      const product = products.find(
-        (product) => product.id === item.id
-      );
+  const fetchOrders = useCallback(async () => {
+    setLoading(true);
+    setError("");
 
-      return product
-        ? { ...product, ...item }
-        : null;
-    }).filter(Boolean);
-  }, [products]);
+    try {
+      const token = localStorage.getItem("arkaz-token");
 
-  // SALES CHART DATA
-  const chartData = {
-    labels: salesLabels,
+      const response = await fetch(`${API_URL}/orders/admin/all`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Gagal mengambil data penjualan.");
+      }
+
+      setOrders(Array.isArray(result.orders) ? result.orders : []);
+    } catch (err) {
+      setError(err.message || "Terjadi kesalahan saat mengambil data.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchOrders();
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [fetchOrders]);
+
+  const filteredOrders = useMemo(() => {
+    const start = getPeriodStart(period);
+
+    return orders.filter((order) => {
+      const date = getOrderDate(order);
+
+      if (!date) return false;
+      return !start || date >= start;
+    });
+  }, [orders, period]);
+
+  const paidOrders = useMemo(
+    () =>
+      filteredOrders.filter(
+        (order) =>
+          order.payment_status === "paid" &&
+          order.order_status !== "cancelled"
+      ),
+    [filteredOrders]
+  );
+
+  const totalRevenue = paidOrders.reduce(
+    (total, order) => total + (Number(order.total) || 0),
+    0
+  );
+
+  const totalOrders = filteredOrders.filter(
+    (order) => order.order_status !== "cancelled"
+  ).length;
+
+  const unpaidOrders = filteredOrders.filter(
+    (order) =>
+      order.payment_status !== "paid" &&
+      order.order_status !== "cancelled"
+  );
+
+  const averageOrderValue =
+    paidOrders.length > 0 ? totalRevenue / paidOrders.length : 0;
+
+  const chartBuckets = useMemo(
+    () => getChartData(filteredOrders, period),
+    [filteredOrders, period]
+  );
+
+  const revenueChartData = {
+    labels: chartBuckets.map((item) => item.label),
     datasets: [
       {
-        label: "This period",
-        data: salesData,
-        borderColor: "#284d3b",
-        backgroundColor: "transparent",
-        borderWidth: 2.5,
+        label: "Pendapatan",
+        data: chartBuckets.map((item) => item.revenue),
+        borderColor: "#365b47",
+        backgroundColor: "rgba(54, 91, 71, 0.12)",
+        fill: true,
         tension: 0.4,
-        pointRadius: 0,
-        pointHoverRadius: 5,
-        pointHoverBackgroundColor: "#284d3b",
+        pointRadius: 3,
+        pointHoverRadius: 6,
       },
+    ],
+  };
+
+  const ordersChartData = {
+    labels: chartBuckets.map((item) => item.label),
+    datasets: [
       {
-        label: "Previous period",
-        data: previousSalesData,
-        borderColor: "#b9c9aa",
-        backgroundColor: "transparent",
-        borderWidth: 1.5,
-        borderDash: [4, 4],
-        tension: 0.4,
-        pointRadius: 0,
-        pointHoverRadius: 4,
+        label: "Jumlah Pesanan",
+        data: chartBuckets.map((item) => item.orders),
+        backgroundColor: "#78947e",
+        borderRadius: 6,
+        maxBarThickness: 35,
       },
     ],
   };
@@ -154,637 +327,425 @@ export default function AdminSales() {
   const chartOptions = {
     responsive: true,
     maintainAspectRatio: false,
-
-    interaction: {
-      intersect: false,
-      mode: "index",
-    },
-
     plugins: {
       legend: {
         display: false,
       },
-
       tooltip: {
-        backgroundColor: "#284d3b",
-        titleColor: "#fffefa",
-        bodyColor: "#fffefa",
+        backgroundColor: "#284333",
         padding: 12,
-
-        callbacks: {
-          label: (context) => {
-            return ` ${context.dataset.label}: ${formatCurrency(context.raw)}`;
-          },
-        },
       },
     },
-
     scales: {
       x: {
         grid: {
           display: false,
         },
-
-        border: {
-          display: false,
-        },
-
         ticks: {
           color: "#858779",
-          font: {
-            size: 10,
-          },
-
-          maxTicksLimit: 7,
-          maxRotation: 0,
+          maxTicksLimit: 10,
         },
       },
-
       y: {
-        min: 0,
-        max: 1200,
-
-        border: {
-          display: false,
-        },
-
+        beginAtZero: true,
         grid: {
-          color: "#e4e5dc",
+          color: "#f0f0eb",
         },
-
         ticks: {
-          stepSize: 300,
           color: "#858779",
-          font: {
-            size: 10,
-          },
-
-          callback: (value) => {
-            if (value >= 1000) {
-              return `$${(value / 1000).toFixed(1)}k`;
-            }
-
-            return `$${value}`;
-          },
         },
       },
     },
   };
 
-  // EXPORT CSV
-  const exportCSV = (filename, rows) => {
-    const csvContent = rows
-      .map((row) =>
-        row.map((value) => {
-          const safeValue = String(value ?? "").replace(/"/g, '""');
-          return `"${safeValue}"`;
-        }).join(",")
-      )
-      .join("\n");
-
-    const blob = new Blob(
-      ["\uFEFF" + csvContent],
-      { type: "text/csv;charset=utf-8;" }
-    );
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = filename;
-    link.click();
-
-    URL.revokeObjectURL(url);
+  const revenueChartOptions = {
+    ...chartOptions,
+    scales: {
+      ...chartOptions.scales,
+      y: {
+        ...chartOptions.scales.y,
+        ticks: {
+          color: "#858779",
+          callback: (value) =>
+            `Rp${Number(value).toLocaleString("id-ID")}`,
+        },
+      },
+    },
   };
 
-  const exportSalesReport = () => {
-    exportCSV("arkaz-sales-report.csv", [
-      ["Sales Report", "October 1 - 18, 2026"],
-      [],
-      ["Metric", "Value"],
-      ["Gross Sales", 12780],
-      ["Discounts", -198],
-      ["Returns", -96],
-      ["Net Sales", 12486],
-      ["Orders & Bookings", 186],
-      ["Average Order Value", 67.13],
-      ["Returning Customers", "32%"],
-    ]);
-  };
+  const topProducts = useMemo(() => {
+    const productMap = {};
 
-  const exportProductReport = () => {
-    exportCSV("arkaz-product-performance.csv", [
-      ["Product", "Unit Price", "Pieces Sold", "Gross Sales", "Available"],
-      ...bestsellingProducts.map((product) => [
-        product.name,
-        product.price,
-        product.sold,
-        product.revenue,
-        product.available,
-      ]),
-    ]);
-  };
+    paidOrders.forEach((order) => {
+      (order.items || []).forEach((item) => {
+        const name = item.product_name || "Produk tidak diketahui";
 
-  const exportCustomerReport = () => {
-    exportCSV("arkaz-customer-insights.csv", [
-      ["Metric", "Value"],
-      ["Total Customers", 186],
-      ["New Customers", 126],
-      ["Returning Customers", 60],
-      ["Returning Customer Rate", "32%"],
-    ]);
+        if (!productMap[name]) {
+          productMap[name] = {
+            name,
+            quantity: 0,
+            revenue: 0,
+          };
+        }
+
+        const quantity = Number(item.quantity) || 0;
+        const price = Number(item.product_price) || 0;
+
+        productMap[name].quantity += quantity;
+        productMap[name].revenue +=
+          Number(item.subtotal) || price * quantity;
+      });
+    });
+
+    return Object.values(productMap)
+      .sort((a, b) => b.quantity - a.quantity)
+      .slice(0, 5);
+  }, [paidOrders]);
+
+  const recentOrders = useMemo(
+    () =>
+      [...filteredOrders]
+        .sort(
+          (a, b) =>
+            (getOrderDate(b)?.getTime() || 0) -
+            (getOrderDate(a)?.getTime() || 0)
+        )
+        .slice(0, 10),
+    [filteredOrders]
+  );
+
+  const periodLabel = {
+    "7": "7 hari terakhir",
+    "30": "30 hari terakhir",
+    "90": "90 hari terakhir",
+    "12": "12 bulan terakhir",
+    all: "Semua periode",
   };
 
   return (
     <AdminLayout>
       <div className="space-y-6">
-
-        {/* PAGE HEADER */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h1 className="text-3xl lg:text-4xl font-primary text-[#284333]">
-              Sales & reports
+            <p className="text-sm text-[#858779] mb-1">
+              Admin / Reports
+            </p>
+            <h1 className="text-2xl md:text-3xl font-bold text-[#284333]">
+              Sales & Reports
             </h1>
-
-            <p className="text-sm text-[#858779] mt-2">
-              A thoughtful view of what's growing. Oct 1 – 18, 2026.
+            <p className="text-sm text-[#858779] mt-1">
+              Pantau performa penjualan dan transaksi Arkaz Studio.
             </p>
           </div>
 
           <button
-            onClick={exportSalesReport}
-            className="flex items-center justify-center gap-2 bg-[#284d3b] text-white px-5 py-3 rounded text-sm hover:bg-[#365b47] transition"
+            onClick={fetchOrders}
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#284333] text-white text-sm font-medium hover:bg-[#365b47] disabled:opacity-60 transition"
           >
-            Export report
-            <FiDownload size={15} />
+            <FiRefreshCw className={loading ? "animate-spin" : ""} />
+            Refresh Data
           </button>
-
         </div>
 
-        {/* TABS AND FILTERS */}
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-
-          <div className="flex items-center gap-6 border-b border-[#deded3] overflow-x-auto">
-
-            <button className="text-sm text-[#284d3b] font-semibold border-b-2 border-[#426653] pb-3 whitespace-nowrap">
-              Sales overview
-            </button>
-
-            <Link
-              to="/admin/products"
-              className="text-sm text-[#858779] hover:text-[#284d3b] pb-3 whitespace-nowrap"
-            >
-              Products
-            </Link>
-
-            <Link
-              to="/admin/customers"
-              className="text-sm text-[#858779] hover:text-[#284d3b] pb-3 whitespace-nowrap"
-            >
-              Customers
-            </Link>
-
-            <button
-              onClick={exportSalesReport}
-              className="text-sm text-[#858779] hover:text-[#284d3b] pb-3 whitespace-nowrap"
-            >
-              Saved reports
-            </button>
-
+        {/* Filter */}
+        <div className="bg-white border border-[#e8e9e1] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2 text-[#284333]">
+            <FiCalendar />
+            <span className="text-sm font-semibold">Periode Laporan</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-
-            <button className="flex items-center gap-2 bg-[#fffefa] border border-[#deded3] px-3 py-2.5 rounded text-xs text-[#284d3b]">
-              Oct 1 – 18, 2026
-              <FiCalendar size={14} />
-            </button>
-
-            <button className="flex items-center gap-2 bg-[#fffefa] border border-[#deded3] px-3 py-2.5 rounded text-xs text-[#284d3b]">
-              Compare period
-              <FiChevronDown size={14} />
-            </button>
-
-          </div>
-
+          <select
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            className="w-full sm:w-56 border border-[#deded3] rounded-xl px-4 py-2.5 text-sm text-[#284333] bg-white outline-none focus:ring-2 focus:ring-[#78947e]"
+          >
+            <option value="7">7 hari terakhir</option>
+            <option value="30">30 hari terakhir</option>
+            <option value="90">90 hari terakhir</option>
+            <option value="12">12 bulan terakhir</option>
+            <option value="all">Semua periode</option>
+          </select>
         </div>
 
-        {/* STATISTICS */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-
-          {[
-            {
-              label: "Total sales",
-              value: "$12,486",
-              growth: "18.6%",
-              description: "vs. previous period",
-            },
-            {
-              label: "Orders & bookings",
-              value: "186",
-              growth: "12.4%",
-              description: "vs. previous period",
-            },
-            {
-              label: "Average order value",
-              value: "$67.13",
-              growth: "5.5%",
-              description: "vs. previous period",
-            },
-            {
-              label: "Returning customers",
-              value: "32%",
-              growth: "4.1 pts",
-              description: "vs. previous period",
-            },
-          ].map((item) => (
-            <div
-              key={item.label}
-              className="bg-[#fffefa] border border-[#deded3] rounded p-5"
-            >
-              <p className="text-xs text-[#858779]">
-                {item.label}
+        {/* Error */}
+        {error && (
+          <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3 text-red-700">
+            <FiAlertCircle className="mt-0.5 shrink-0" />
+            <div className="flex-1">
+              <p className="font-semibold text-sm">
+                Gagal memuat laporan
               </p>
-
-              <h2 className="text-2xl lg:text-3xl text-[#284333] mt-2">
-                {item.value}
-              </h2>
-
-              <div className="flex items-center gap-1 mt-3 text-[10px] text-[#426653]">
-                <FiArrowUpRight size={13} />
-                {item.growth} {item.description}
-              </div>
+              <p className="text-sm mt-1">{error}</p>
             </div>
-          ))}
+            <button
+              onClick={fetchOrders}
+              className="text-sm font-semibold underline"
+            >
+              Coba lagi
+            </button>
+          </div>
+        )}
 
-        </div>
+        {loading ? (
+          <div className="bg-white rounded-2xl border border-[#e8e9e1] p-12 text-center">
+            <FiRefreshCw className="animate-spin mx-auto text-3xl text-[#365b47]" />
+            <p className="text-sm text-[#858779] mt-3">
+              Memuat laporan penjualan...
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Statistics */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <StatCard
+                title="Total Pendapatan"
+                value={formatCurrency(totalRevenue)}
+                subtitle="Dari transaksi yang sudah dibayar"
+                icon={FiDollarSign}
+                color="bg-green-100 text-green-700"
+              />
 
-        {/* SALES CHART AND COLLECTION */}
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+              <StatCard
+                title="Total Pesanan"
+                value={totalOrders.toLocaleString("id-ID")}
+                subtitle="Tidak termasuk pesanan dibatalkan"
+                icon={FiShoppingBag}
+                color="bg-blue-100 text-blue-700"
+              />
 
-          {/* SALES OVER TIME */}
-          <div className="xl:col-span-2 bg-[#fffefa] border border-[#deded3] rounded p-5">
+              <StatCard
+                title="Pesanan Belum Dibayar"
+                value={unpaidOrders.length.toLocaleString("id-ID")}
+                subtitle="Menunggu pembayaran"
+                icon={FiCreditCard}
+                color="bg-orange-100 text-orange-700"
+              />
 
-            <div className="flex items-center justify-between mb-5">
-              <h2 className="font-semibold text-[#284333] text-sm">
-                Sales over time
-              </h2>
-
-              <button className="flex items-center gap-1 text-xs text-[#858779]">
-                Daily
-                <FiChevronDown size={12} />
-              </button>
-            </div>
-
-            {/* CHART LEGEND */}
-            <div className="flex items-center gap-5 mb-4">
-
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#284d3b]" />
-                <span className="text-[10px] text-[#526354]">
-                  This period
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="w-4 border-t border-dashed border-[#91a184]" />
-                <span className="text-[10px] text-[#858779]">
-                  Previous period
-                </span>
-              </div>
-
-            </div>
-
-            <div className="w-full h-56">
-              <Line
-                data={chartData}
-                options={chartOptions}
+              <StatCard
+                title="Rata-rata Transaksi"
+                value={formatCurrency(averageOrderValue)}
+                subtitle="Berdasarkan pesanan yang sudah dibayar"
+                icon={FiTrendingUp}
+                color="bg-purple-100 text-purple-700"
               />
             </div>
 
-          </div>
-
-          {/* SALES BY COLLECTION */}
-          <div className="bg-[#fffefa] border border-[#deded3] rounded p-5">
-
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-[#284333] text-sm">
-                Sales by collection
-              </h2>
-
-              <span className="text-[10px] text-[#858779]">
-                Net sales
-              </span>
-            </div>
-
-            <h3 className="text-3xl font-primary text-[#284333] mt-5 mb-5">
-              $12,486
-            </h3>
-
-            <div className="space-y-5">
-
-              {collectionData.map((item) => (
-                <div key={item.name}>
-
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-xs text-[#526354]">
-                      {item.name}
-                    </span>
-
-                    <span className="text-[10px] text-[#858779]">
-                      {formatCurrency(item.amount)} · {item.percentage}%
-                    </span>
-                  </div>
-
-                  <div className="w-full h-1.5 bg-[#f0f1e9] rounded-full overflow-hidden">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${item.percentage}%`,
-                        backgroundColor: item.color,
-                      }}
-                    />
-                  </div>
-
+            {/* Charts */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+              <div className="bg-white rounded-2xl border border-[#e8e9e1] p-5 shadow-sm">
+                <div className="mb-5">
+                  <h2 className="font-bold text-[#284333]">
+                    Revenue Overview
+                  </h2>
+                  <p className="text-xs text-[#858779] mt-1">
+                    Pendapatan berdasarkan {periodLabel[period]}
+                  </p>
                 </div>
-              ))}
 
-            </div>
-
-          </div>
-
-        </div>
-
-        {/* SALES SUMMARY AND DELIVERY */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-
-          {/* SALES SUMMARY */}
-          <div className="bg-[#fffefa] border border-[#deded3] rounded p-5">
-
-            <div className="flex justify-between items-center mb-5">
-              <h2 className="font-semibold text-sm text-[#284333]">
-                Sales summary
-              </h2>
-
-              <span className="text-[10px] text-[#858779]">
-                USD · Taxes included
-              </span>
-            </div>
-
-            <div className="space-y-3">
-
-              {[
-                ["Gross sales", "$12,780.00"],
-                ["Discounts", "−$198.00"],
-                ["Returns", "−$96.00"],
-              ].map(([label, value]) => (
-                <div
-                  key={label}
-                  className="flex items-center justify-between text-xs"
-                >
-                  <span className="text-[#858779]">{label}</span>
-                  <span className="text-[#526354]">{value}</span>
+                <div className="h-72">
+                  <Line
+                    data={revenueChartData}
+                    options={revenueChartOptions}
+                  />
                 </div>
-              ))}
-
-            </div>
-
-            <div className="flex items-center justify-between border-t border-[#deded3] mt-4 pt-4">
-              <span className="font-semibold text-xs text-[#284333]">
-                Net sales
-              </span>
-
-              <span className="text-lg text-[#284d3b] font-semibold">
-                $12,486.00
-              </span>
-            </div>
-
-            <p className="text-[10px] text-[#858779] mt-4">
-              Product sales after discounts and returns. Delivery charges are excluded.
-            </p>
-
-          </div>
-
-          {/* DELIVERY METHOD */}
-          <div className="bg-[#fffefa] border border-[#deded3] rounded p-5">
-
-            <div className="flex items-center justify-between mb-5">
-              <h2 className="font-semibold text-sm text-[#284333]">
-                Orders by delivery method
-              </h2>
-
-              <span className="text-[10px] text-[#858779]">
-                186 orders
-              </span>
-            </div>
-
-            {/* DELIVERY BAR */}
-            <div className="flex gap-1.5 h-4 mb-4">
-              <div className="bg-[#284d3b] rounded-sm" style={{ width: "83%" }} />
-              <div className="bg-[#91a184] rounded-sm" style={{ width: "17%" }} />
-            </div>
-
-            <div className="grid grid-cols-2 gap-5">
-
-              <div>
-                <p className="text-[10px] text-[#858779]">
-                  Standard delivery
-                </p>
-
-                <h3 className="text-3xl font-primary text-[#284333] mt-2">
-                  154
-                </h3>
-
-                <p className="text-[10px] text-[#426653]">
-                  83% of orders
-                </p>
               </div>
 
-              <div>
-                <p className="text-[10px] text-[#858779]">
-                  Studio pickup
-                </p>
+              <div className="bg-white rounded-2xl border border-[#e8e9e1] p-5 shadow-sm">
+                <div className="mb-5">
+                  <h2 className="font-bold text-[#284333]">
+                    Orders Overview
+                  </h2>
+                  <p className="text-xs text-[#858779] mt-1">
+                    Jumlah pesanan berdasarkan {periodLabel[period]}
+                  </p>
+                </div>
 
-                <h3 className="text-3xl font-primary text-[#284333] mt-2">
-                  32
-                </h3>
-
-                <p className="text-[10px] text-[#426653]">
-                  17% of orders
-                </p>
+                <div className="h-72">
+                  <Bar data={ordersChartData} options={chartOptions} />
+                </div>
               </div>
-
             </div>
 
-            <p className="text-[10px] text-[#858779] mt-5 leading-relaxed">
-              Studio pickup brings your local community a little closer.
-              Tangerang studio · Free.
-            </p>
+            {/* Top products and payment summary */}
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+              <div className="xl:col-span-2 bg-white rounded-2xl border border-[#e8e9e1] p-5 shadow-sm">
+                <div className="mb-5">
+                  <h2 className="font-bold text-[#284333]">
+                    Top Selling Products
+                  </h2>
+                  <p className="text-xs text-[#858779] mt-1">
+                    Produk terlaris berdasarkan jumlah unit terjual.
+                  </p>
+                </div>
 
-          </div>
+                {topProducts.length === 0 ? (
+                  <div className="py-10 text-center">
+                    <FiPackage className="mx-auto text-3xl text-[#a6a99c]" />
+                    <p className="text-sm text-[#858779] mt-3">
+                      Belum ada data produk terjual.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {topProducts.map((product, index) => (
+                      <div
+                        key={product.name}
+                        className="flex items-center gap-3"
+                      >
+                        <div className="w-9 h-9 rounded-xl bg-[#edf1e9] flex items-center justify-center text-sm font-bold text-[#365b47] shrink-0">
+                          {index + 1}
+                        </div>
 
-        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-[#284333] truncate">
+                            {product.name}
+                          </p>
+                          <p className="text-xs text-[#858779] mt-1">
+                            {product.quantity} unit terjual
+                          </p>
+                        </div>
 
-        {/* BESTSELLING PRODUCTS */}
-        <div className="bg-[#fffefa] border border-[#deded3] rounded overflow-hidden">
-
-          <div className="flex items-center justify-between p-5">
-            <h2 className="font-semibold text-sm text-[#284333]">
-              Bestselling products
-            </h2>
-
-            <Link
-              to="/admin/products"
-              className="flex items-center gap-1 text-[10px] text-[#858779] hover:text-[#284d3b]"
-            >
-              View product report
-              <FiExternalLink size={12} />
-            </Link>
-          </div>
-
-          <div className="overflow-x-auto">
-
-            <table className="w-full text-left whitespace-nowrap">
-
-              <thead className="bg-[#f0f1e9] text-[10px] text-[#858779]">
-                <tr>
-                  <th className="px-5 py-3 font-normal">Product</th>
-                  <th className="px-5 py-3 font-normal">Unit price</th>
-                  <th className="px-5 py-3 font-normal">Pieces sold</th>
-                  <th className="px-5 py-3 font-normal">Gross product sales</th>
-                  <th className="px-5 py-3 font-normal">Available</th>
-                  <th className="px-5 py-3 font-normal"></th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {bestsellingProducts.map((product) => (
-                  <tr
-                    key={product.id}
-                    className="border-b border-[#deded3] hover:bg-[#faf9f4] transition"
-                  >
-
-                    <td className="px-5 py-3">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={product.image}
-                          alt={product.name}
-                          className="w-10 h-10 object-cover rounded"
-                        />
-
-                        <span className="text-xs text-[#284333]">
-                          {product.name}
-                        </span>
+                        <p className="text-sm font-semibold text-[#365b47] text-right">
+                          {formatCurrency(product.revenue)}
+                        </p>
                       </div>
-                    </td>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-                    <td className="px-5 py-3 text-xs text-[#526354]">
-                      {formatCurrency(product.price)}
-                    </td>
-
-                    <td className="px-5 py-3 text-xs text-[#526354]">
-                      {product.sold}
-                    </td>
-
-                    <td className="px-5 py-3 text-xs text-[#526354]">
-                      {formatCurrency(product.revenue)}
-                    </td>
-
-                    <td className="px-5 py-3">
-                      <span
-                        className={`text-[10px] px-2 py-1 rounded ${
-                          product.available <= 8
-                            ? "bg-[#f7ecd5] text-[#a56a1c]"
-                            : "bg-[#e8eddf] text-[#426653]"
-                        }`}
-                      >
-                        {product.available} in stock
-                      </span>
-                    </td>
-
-                    <td className="px-5 py-3">
-                      <Link
-                        to={`/products/${product.id}`}
-                        className="text-[#426653] hover:text-[#284333]"
-                      >
-                        <FiArrowUpRight size={15} />
-                      </Link>
-                    </td>
-
-                  </tr>
-                ))}
-              </tbody>
-
-            </table>
-
-          </div>
-
-          <div className="px-5 py-4">
-            <p className="text-[10px] text-[#858779]">
-              Top 3 of {products.length} products · Oct 1 – 18, 2026
-            </p>
-          </div>
-
-        </div>
-
-        {/* REPORT DOWNLOADS */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-
-          {[
-            {
-              title: "Sales summary",
-              description: "Revenue, discounts & returns",
-              action: exportSalesReport,
-            },
-            {
-              title: "Product performance",
-              description: "Units sold & inventory",
-              action: exportProductReport,
-            },
-            {
-              title: "Customer insights",
-              description: "New & returning customers",
-              action: exportCustomerReport,
-            },
-          ].map((item) => (
-            <button
-              key={item.title}
-              onClick={item.action}
-              className="bg-[#fffefa] border border-[#deded3] rounded p-4 flex items-center justify-between text-left hover:bg-[#f8f8f2] transition"
-            >
-
-              <div>
-                <p className="text-xs text-[#284333]">
-                  {item.title}
+              <div className="bg-white rounded-2xl border border-[#e8e9e1] p-5 shadow-sm">
+                <h2 className="font-bold text-[#284333]">
+                  Payment Summary
+                </h2>
+                <p className="text-xs text-[#858779] mt-1 mb-5">
+                  Status pembayaran periode ini.
                 </p>
 
-                <p className="text-[10px] text-[#858779] mt-1">
-                  {item.description}
+                <div className="space-y-4">
+                  <div className="p-4 rounded-xl bg-green-50">
+                    <p className="text-xs text-green-700">
+                      Sudah dibayar
+                    </p>
+                    <p className="text-2xl font-bold text-green-800 mt-1">
+                      {paidOrders.length}
+                    </p>
+                    <p className="text-xs text-green-700 mt-1">
+                      {formatCurrency(totalRevenue)}
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-orange-50">
+                    <p className="text-xs text-orange-700">
+                      Belum dibayar
+                    </p>
+                    <p className="text-2xl font-bold text-orange-800 mt-1">
+                      {unpaidOrders.length}
+                    </p>
+                    <p className="text-xs text-orange-700 mt-1">
+                      Termasuk pesanan yang menunggu pembayaran
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Recent transactions */}
+            <div className="bg-white rounded-2xl border border-[#e8e9e1] shadow-sm overflow-hidden">
+              <div className="p-5 border-b border-[#eeefe9]">
+                <h2 className="font-bold text-[#284333]">
+                  Recent Transactions
+                </h2>
+                <p className="text-xs text-[#858779] mt-1">
+                  10 transaksi terbaru pada periode yang dipilih.
                 </p>
               </div>
 
-              <span className="flex items-center gap-1 text-[10px] text-[#426653]">
-                CSV
-                <FiDownload size={13} />
-              </span>
+              {recentOrders.length === 0 ? (
+                <div className="p-10 text-center">
+                  <FiShoppingBag className="mx-auto text-3xl text-[#a6a99c]" />
+                  <p className="text-sm text-[#858779] mt-3">
+                    Belum ada transaksi pada periode ini.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[750px] text-sm">
+                    <thead className="bg-[#f8f9f5] text-[#858779]">
+                      <tr>
+                        <th className="text-left px-5 py-3 font-semibold">
+                          Order
+                        </th>
+                        <th className="text-left px-5 py-3 font-semibold">
+                          Customer
+                        </th>
+                        <th className="text-left px-5 py-3 font-semibold">
+                          Date
+                        </th>
+                        <th className="text-left px-5 py-3 font-semibold">
+                          Total
+                        </th>
+                        <th className="text-left px-5 py-3 font-semibold">
+                          Payment
+                        </th>
+                        <th className="text-left px-5 py-3 font-semibold">
+                          Status
+                        </th>
+                      </tr>
+                    </thead>
 
-            </button>
-          ))}
+                    <tbody className="divide-y divide-[#eeefe9]">
+                      {recentOrders.map((order) => (
+                        <tr
+                          key={order.id}
+                          className="hover:bg-[#fafbf8] transition"
+                        >
+                          <td className="px-5 py-4 font-semibold text-[#284333]">
+                            {order.order_number || `#${order.id}`}
+                          </td>
 
-        </div>
+                          <td className="px-5 py-4 text-[#555b50]">
+                            {order.customer_name || "-"}
+                          </td>
 
-        {/* FOOTER */}
-        <div className="flex flex-col sm:flex-row justify-between gap-2 pt-1 pb-2">
-          <p className="text-[10px] text-[#858779]">
-            © 2026 Arkaz Studio
-          </p>
+                          <td className="px-5 py-4 text-[#858779]">
+                            {formatDate(order.created_at)}
+                          </td>
 
-          <p className="text-[10px] text-[#858779]">
-            Sample report data · All systems healthy
-          </p>
-        </div>
+                          <td className="px-5 py-4 font-semibold text-[#284333]">
+                            {formatCurrency(order.total)}
+                          </td>
 
+                          <td className="px-5 py-4">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-xs font-semibold capitalize ${getStatusStyle(
+                                order.payment_status
+                              )}`}
+                            >
+                              {order.payment_status || "unknown"}
+                            </span>
+                          </td>
+
+                          <td className="px-5 py-4">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-xs font-semibold capitalize ${getStatusStyle(
+                                order.order_status
+                              )}`}
+                            >
+                              {order.order_status || "unknown"}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </AdminLayout>
   );

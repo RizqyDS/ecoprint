@@ -1,4 +1,3 @@
-
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
@@ -475,6 +474,128 @@ const updateProfile = async (req, res) => {
 };
 
 
+// CHANGE CUSTOMER PASSWORD
+const changePassword = async (req, res) => {
+  try {
+    const {
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    } = req.body;
+
+    // Validate required fields
+    if (
+      typeof currentPassword !== "string" ||
+      typeof newPassword !== "string" ||
+      typeof confirmPassword !== "string" ||
+      !currentPassword ||
+      !newPassword ||
+      !confirmPassword
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "All password fields are required.",
+      });
+    }
+
+    // Validate new password length
+    if (newPassword.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be at least 8 characters long.",
+      });
+    }
+
+    // Validate password confirmation
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password and confirmation do not match.",
+      });
+    }
+
+    // Get current password hash
+    const result = await pool.query(
+      `SELECT password_hash
+       FROM users
+       WHERE id = $1
+         AND role = 'customer'
+         AND is_active = TRUE`,
+      [req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Customer account not found.",
+      });
+    }
+
+    const user = result.rows[0];
+
+    // Verify current password
+    const isPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.password_hash
+    );
+
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        success: false,
+        message: "Current password is incorrect.",
+      });
+    }
+
+    // Prevent using the same password
+    const isSamePassword = await bcrypt.compare(
+      newPassword,
+      user.password_hash
+    );
+
+    if (isSamePassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be different from current password.",
+      });
+    }
+
+    // Hash new password
+    const newPasswordHash = await bcrypt.hash(newPassword, 10);
+
+    // Update password
+    await pool.query(
+      `UPDATE users
+       SET password_hash = $1,
+           updated_at = NOW()
+       WHERE id = $2
+         AND role = 'customer'
+         AND is_active = TRUE`,
+      [newPasswordHash, req.user.id]
+    );
+
+    // Invalidate unused password reset tokens
+    await pool.query(
+      `DELETE FROM password_reset_tokens
+       WHERE user_id = $1
+         AND used_at IS NULL`,
+      [req.user.id]
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Password changed successfully.",
+    });
+  } catch (error) {
+    console.error("Change password error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to change password. Please try again.",
+    });
+  }
+};
+
+
 // FORGOT PASSWORD
 const forgotPassword = async (req, res) => {
   try {
@@ -746,4 +867,5 @@ module.exports = {
   uploadAvatar,
   removeAvatar,
   updateProfile,
+  changePassword,
 };

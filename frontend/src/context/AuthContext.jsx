@@ -121,6 +121,38 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
+  // Change Customer Password
+  const changePassword = async (
+    currentPassword,
+    newPassword,
+    confirmPassword
+  ) => {
+    if (!token) {
+      throw new Error("You must be logged in.");
+    }
+
+    const response = await fetch(`${API_URL}/auth/change-password`, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        currentPassword,
+        newPassword,
+        confirmPassword,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to change password.");
+    }
+
+    return data;
+  };
+
   // Upload or Replace Avatar
   const uploadAvatar = async (file) => {
     if (!file) {
@@ -199,6 +231,7 @@ export function AuthProvider({ children }) {
         login,
         register,
         updateProfile,
+        changePassword,
         logout,
         uploadAvatar,
         removeAvatar,

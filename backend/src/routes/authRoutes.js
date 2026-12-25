@@ -7,6 +7,7 @@ const {
   getMe,
   forgotPassword,
   resetPassword,
+  changePassword,
   uploadAvatar,
   removeAvatar,
   updateProfile,
@@ -58,6 +59,14 @@ router.post("/forgot-password", forgotPassword);
 
 // Reset password
 router.post("/reset-password", resetPassword);
+
+// Change password
+router.put(
+  "/change-password",
+  authenticateToken,
+  authorizeRoles("customer"),
+  changePassword
+);
 
 // Owner only
 router.get(

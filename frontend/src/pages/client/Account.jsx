@@ -12,6 +12,7 @@ import {
   FiX,
   FiEdit2,
   FiCheck,
+  FiLock,
 } from "react-icons/fi";
 
 import Navbar from "../../components/client/Navbar";
@@ -28,6 +29,7 @@ export default function Account() {
     uploadAvatar,
     removeAvatar,
     updateProfile,
+    changePassword,
   } = useAuth();
 
   const { clearCart } = useCart();
@@ -44,6 +46,13 @@ export default function Account() {
   const [isEditing, setIsEditing] = useState(false);
   const [editedName, setEditedName] = useState(user?.name || "");
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // Change password states
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [showPasswords, setShowPasswords] = useState(false);
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -212,6 +221,45 @@ export default function Account() {
       setError(err.message || "Unable to update your profile.");
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  // Change customer password
+  const handleChangePassword = async (event) => {
+    event.preventDefault();
+
+    setMessage("");
+    setError("");
+
+    if (newPassword.length < 8) {
+      setError("New password must be at least 8 characters long.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setError("New password and confirmation do not match.");
+      return;
+    }
+
+    try {
+      setChangingPassword(true);
+
+      await changePassword(
+        currentPassword,
+        newPassword,
+        confirmPassword
+      );
+
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setShowPasswords(false);
+
+      setMessage("Your password has been changed successfully.");
+    } catch (err) {
+      setError(err.message || "Unable to change password.");
+    } finally {
+      setChangingPassword(false);
     }
   };
 
@@ -499,6 +547,117 @@ export default function Account() {
                   <p className="text-sm text-secondary capitalize">
                     Customer
                   </p>
+                </div>
+
+                <div className="border-t border-secondary/10" />
+
+                {/* CHANGE PASSWORD */}
+                <div>
+                  <div className="flex items-center gap-3 mb-5">
+                    <FiLock size={19} className="text-secondary" />
+
+                    <h3 className="text-lg font-primary text-secondary">
+                      Change Password
+                    </h3>
+                  </div>
+
+                  <form
+                    onSubmit={handleChangePassword}
+                    className="space-y-5"
+                  >
+                    <div>
+                      <label className="block text-xs text-secondary/60 mb-2">
+                        CURRENT PASSWORD
+                      </label>
+
+                      <input
+                        type={showPasswords ? "text" : "password"}
+                        value={currentPassword}
+                        onChange={(event) =>
+                          setCurrentPassword(event.target.value)
+                        }
+                        required
+                        autoComplete="current-password"
+                        disabled={changingPassword}
+                        placeholder="Enter current password"
+                        className="w-full border border-secondary/30 px-4 py-3 bg-transparent outline-none text-sm text-secondary focus:border-secondary"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-secondary/60 mb-2">
+                        NEW PASSWORD
+                      </label>
+
+                      <input
+                        type={showPasswords ? "text" : "password"}
+                        value={newPassword}
+                        onChange={(event) =>
+                          setNewPassword(event.target.value)
+                        }
+                        required
+                        minLength={8}
+                        autoComplete="new-password"
+                        disabled={changingPassword}
+                        placeholder="Enter new password"
+                        className="w-full border border-secondary/30 px-4 py-3 bg-transparent outline-none text-sm text-secondary focus:border-secondary"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-secondary/60 mb-2">
+                        CONFIRM NEW PASSWORD
+                      </label>
+
+                      <input
+                        type={showPasswords ? "text" : "password"}
+                        value={confirmPassword}
+                        onChange={(event) =>
+                          setConfirmPassword(event.target.value)
+                        }
+                        required
+                        minLength={8}
+                        autoComplete="new-password"
+                        disabled={changingPassword}
+                        placeholder="Confirm new password"
+                        className="w-full border border-secondary/30 px-4 py-3 bg-transparent outline-none text-sm text-secondary focus:border-secondary"
+                      />
+                    </div>
+
+                    <label className="flex items-center gap-2 text-xs text-secondary/70 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={showPasswords}
+                        onChange={(event) =>
+                          setShowPasswords(event.target.checked)
+                        }
+                        className="accent-[#284333]"
+                      />
+
+                      Show passwords
+                    </label>
+
+                    <p className="text-xs text-secondary/50">
+                      Your new password must contain at least 8 characters.
+                    </p>
+
+                    <button
+                      type="submit"
+                      disabled={
+                        changingPassword ||
+                        !currentPassword ||
+                        !newPassword ||
+                        !confirmPassword
+                      }
+                      className="flex items-center gap-2 px-6 py-3 bg-secondary text-background text-xs tracking-wider hover:bg-secondary/90 transition disabled:opacity-50"
+                    >
+                      <FiLock size={15} />
+
+                      {changingPassword
+                        ? "Changing Password..."
+                        : "Update Password"}
+                    </button>
+                  </form>
                 </div>
 
               </div>

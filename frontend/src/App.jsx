@@ -32,6 +32,7 @@ import AdminStockMovements from "./pages/admin/AdminStockMovements";
 import AdminInventoryAdjustment from "./pages/admin/AdminInventoryAdjustment";
 import AdminInventoryOverview from "./pages/admin/AdminInventoryOverview";
 import AdminSettings from "./pages/admin/AdminSettings";
+import CustomerAnalytics from "./pages/admin/CustomerAnalytics";
 
 // Login Page
 import Login from "./pages/auth/Login";
@@ -68,6 +69,7 @@ function App() {
           <Route path="/admin/sales" element={<AdminSales />} />
           <Route path="/admin/products/new" element={<AddProduct />} />
           <Route path="/admin/products/edit/:id" element={<EditProduct />} />
+          <Route path="/admin/customer-analytics" element={<CustomerAnalytics />} />
         </Route>
 
         {/* Owner Only Route */}
