@@ -12,6 +12,7 @@ const settingsRoutes = require("./routes/settingsRoutes");
 const customerRoutes = require("./routes/customerRoutes");
 const discountRoutes = require("./routes/discountRoutes");
 const wishlistRoutes = require("./routes/wishlistRoutes");
+const reviewRoutes = require("./routes/reviewRoutes");
 
 const app = express();
 
@@ -71,5 +72,7 @@ app.use("/api/customers", customerRoutes);
 app.use("/api/discounts", discountRoutes);
 // Wishlist routes
 app.use("/api/wishlist", wishlistRoutes);
+// Review routes
+app.use("/api/reviews", reviewRoutes);
 
 module.exports = app;

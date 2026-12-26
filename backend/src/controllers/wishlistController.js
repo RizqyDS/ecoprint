@@ -1,34 +1,38 @@
 const pool = require("../config/database");
 
 // GET: Ambil semua wishlist customer
-const getMyWishlist = async (req, res) => {
-  try {
-    const customerId = req.user.id;
 
+const getMyReviews = async (req, res) => {
+  try {
     const result = await pool.query(
       `SELECT
-        w.id AS wishlist_id,
-        w.created_at AS added_at,
-        p.*
-      FROM wishlists w
-      INNER JOIN products p ON p.id = w.product_id
-      WHERE w.customer_id = $1
-      AND p.is_active = true
-      ORDER BY w.created_at DESC`,
-      [customerId]
+          r.id,
+          r.product_id,
+          r.rating,
+          r.comment,
+          r.status,
+          r.created_at,
+          r.updated_at,
+          p.name AS product_name,
+          p.slug AS product_slug,
+          p.image_url AS product_image
+       FROM product_reviews r
+       JOIN products p ON p.id = r.product_id
+       WHERE r.customer_id = $1
+       ORDER BY r.created_at DESC`,
+      [req.user.id]
     );
 
     return res.status(200).json({
       success: true,
       count: result.rows.length,
-      wishlist: result.rows,
+      reviews: result.rows,
     });
   } catch (error) {
-    console.error("Get wishlist error:", error);
-
+    console.error("Get my reviews error:", error);
     return res.status(500).json({
       success: false,
-      message: "Failed to retrieve wishlist.",
+      message: "Failed to fetch your reviews.",
     });
   }
 };
