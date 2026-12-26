@@ -1,18 +1,19 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useState, useContext } from "react";
 import { NavLink, Link, useNavigate } from "react-router-dom";
 
 import {
   FiSearch,
   FiShoppingBag,
+  FiHeart,
 } from "react-icons/fi";
 
 import { useCart } from "../../context/useCart";
 import { useAuth } from "../../context/useAuth";
+import { WishlistContext } from "../../context/wishlistContext";
 
 const API_BASE = "http://localhost:5001/api";
 
-// Cache agar data tidak dimuat ulang setiap Navbar di-mount.
+// Cache store settings
 let cachedStoreSettings = null;
 let storeSettingsPromise = null;
 
@@ -125,14 +126,23 @@ const loadProducts = async () => {
 
 export default function Navbar() {
   const { cartCount, clearCart } = useCart();
+
   const { user, isAuthenticated, logout } = useAuth();
+
+  const wishlist = useContext(WishlistContext);
+
+  const wishlistCount =
+    user?.role === "customer"
+      ? wishlist?.wishlistCount || 0
+      : 0;
+
   const navigate = useNavigate();
 
   const [store, setStore] = useState(
     cachedStoreSettings || {
       store_name: "Arkaz",
       logo_url: "",
-    },
+    }
   );
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -268,6 +278,7 @@ export default function Navbar() {
     );
   };
 
+  // SEARCH RESULTS
   const renderSearchResults = () => {
     if (searchQuery.trim().length < 2) return null;
 
@@ -336,8 +347,6 @@ export default function Navbar() {
 
           {/* LOGO & NAVIGATION */}
           <div className="flex items-center gap-12 shrink-0">
-
-            {/* DYNAMIC STORE LOGO */}
             <Link to="/" className="flex items-center gap-3">
               {store.logo_url ? (
                 <img
@@ -447,15 +456,28 @@ export default function Navbar() {
                 </Link>
               </>
             ) : (
-              <>
-                {/* ADMIN / OWNER */}
-                <Link
-                  to="/admin"
-                  className="hidden sm:block cursor-pointer text-sm text-secondary hover:text-background transition"
-                >
-                  Admin Portal
-                </Link>
-              </>
+              <Link
+                to="/admin"
+                className="hidden sm:block cursor-pointer text-sm text-secondary hover:text-background transition"
+              >
+                Admin Portal
+              </Link>
+            )}
+
+            {/* WISHLIST - CUSTOMER ONLY */}
+            {user?.role === "customer" && (
+              <Link
+                to="/wishlist"
+                className="relative flex items-center gap-2 text-secondary hover:text-background transition"
+                aria-label={`Wishlist with ${wishlistCount} items`}
+                title="My Wishlist"
+              >
+                <FiHeart size={21} />
+
+                <span className="text-xs">
+                  ({wishlistCount})
+                </span>
+              </Link>
             )}
 
             {/* LOGOUT */}
@@ -521,6 +543,21 @@ export default function Navbar() {
                 {item.name}
               </NavLink>
             ))}
+
+            {user?.role === "customer" && (
+              <NavLink
+                to="/wishlist"
+                className={({ isActive }) =>
+                  `text-xs whitespace-nowrap transition ${
+                    isActive
+                      ? "text-secondary underline underline-offset-4 decoration-secondary"
+                      : "text-secondary hover:text-background"
+                  }`
+                }
+              >
+                Wishlist ({wishlistCount})
+              </NavLink>
+            )}
           </nav>
         </div>
       </div>

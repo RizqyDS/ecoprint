@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useContext } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
@@ -8,6 +8,8 @@ import Footer from "../../../components/client/Footer";
 import Topbar from "../../../components/client/Topbar";
 
 import { useCart } from "../../../context/useCart";
+import { useAuth } from "../../../context/useAuth";
+import { WishlistContext } from "../../../context/wishlistContext";
 
 import rating from "../../../assets/icons/rating.svg";
 
@@ -21,6 +23,7 @@ import {
   FiFeather,
   FiShoppingBag,
   FiCheck,
+  FiHeart,
 } from "react-icons/fi";
 
 const API_URL = "http://localhost:5001/api";
@@ -94,6 +97,14 @@ export default function ProductDetail() {
   const shouldReduceMotion = useReducedMotion();
 
   const { addToCart } = useCart();
+  const { user, isAuthenticated } = useAuth();
+
+  const wishlist = useContext(WishlistContext);
+
+  const {
+    isFavorite,
+    toggleWishlist,
+  } = wishlist || {};
 
   const [product, setProduct] = useState(null);
   const [relatedProducts, setRelatedProducts] = useState([]);
@@ -108,6 +119,33 @@ export default function ProductDetail() {
   const [openAccordion, setOpenAccordion] = useState("materials");
 
   const [cartMessage, setCartMessage] = useState("");
+
+  // TOGGLE WISHLIST
+  const handleToggleWishlist = async (productId) => {
+    if (!isAuthenticated || user?.role !== "customer") {
+      navigate("/customer/login");
+      return;
+    }
+
+    if (!toggleWishlist) {
+      console.error("Wishlist context is not available.");
+      return;
+    }
+
+    try {
+      await toggleWishlist(productId);
+    } catch (error) {
+      console.error("Wishlist error:", error);
+      alert(error.message || "Unable to update wishlist.");
+    }
+  };
+
+  // CHECK FAVORITE STATUS
+  const checkFavorite = (productId) => {
+    if (user?.role !== "customer") return false;
+
+    return isFavorite?.(productId) || false;
+  };
 
   // FETCH PRODUCT AND RELATED PRODUCTS
   useEffect(() => {
@@ -452,6 +490,38 @@ export default function ProductDetail() {
                     One of a kind
                   </span>
                 </div>
+
+                {/* MAIN PRODUCT WISHLIST BUTTON */}
+                <motion.button
+                  type="button"
+                  onClick={() => handleToggleWishlist(product.id)}
+                  whileHover={
+                    shouldReduceMotion ? {} : { scale: 1.1 }
+                  }
+                  whileTap={
+                    shouldReduceMotion ? {} : { scale: 0.9 }
+                  }
+                  className="absolute top-4 right-4 z-10 w-11 h-11 rounded-full bg-[#fffefa] shadow-md flex items-center justify-center hover:bg-[#f5f1e8] transition"
+                  aria-label={
+                    checkFavorite(product.id)
+                      ? "Remove from wishlist"
+                      : "Add to wishlist"
+                  }
+                  title={
+                    checkFavorite(product.id)
+                      ? "Remove from wishlist"
+                      : "Add to wishlist"
+                  }
+                >
+                  <FiHeart
+                    size={20}
+                    className={`transition-colors duration-300 ${
+                      checkFavorite(product.id)
+                        ? "fill-red-500 text-red-500"
+                        : "text-[#284333]"
+                    }`}
+                  />
+                </motion.button>
 
                 {/* ZOOM BUTTON */}
                 {mainImage && (
@@ -945,6 +1015,7 @@ export default function ProductDetail() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {relatedProducts.map((item, index) => {
                 const itemImages = getProductImages(item);
+                const itemIsFavorite = checkFavorite(item.id);
 
                 return (
                   <motion.div
@@ -964,10 +1035,9 @@ export default function ProductDetail() {
                     }}
                     className="group"
                   >
-                    <Link to={`/products/${item.id}`}>
-
-                      {/* PRODUCT IMAGE */}
-                      <div className="relative overflow-hidden bg-[#ebe7dc]">
+                    {/* PRODUCT IMAGE */}
+                    <div className="relative overflow-hidden bg-[#ebe7dc]">
+                      <Link to={`/products/${item.id}`}>
                         {itemImages[0] ? (
                           <motion.img
                             src={itemImages[0]}
@@ -987,13 +1057,46 @@ export default function ProductDetail() {
                             </p>
                           </div>
                         )}
+                      </Link>
 
-                        <div className="absolute top-3 right-3 bg-[#fffefa] w-8 h-8 rounded-full flex items-center justify-center text-secondary">
-                          <span className="text-base">♡</span>
-                        </div>
-                      </div>
+                      {/* RELATED PRODUCT WISHLIST BUTTON */}
+                      <motion.button
+                        type="button"
+                        onClick={() => handleToggleWishlist(item.id)}
+                        whileHover={
+                          shouldReduceMotion ? {} : { scale: 1.1 }
+                        }
+                        whileTap={
+                          shouldReduceMotion ? {} : { scale: 0.9 }
+                        }
+                        className="absolute top-3 right-3 z-10 bg-[#fffefa] w-10 h-10 rounded-full shadow-md flex items-center justify-center hover:bg-[#f5f1e8] transition"
+                        aria-label={
+                          itemIsFavorite
+                            ? `Remove ${item.name} from wishlist`
+                            : `Add ${item.name} to wishlist`
+                        }
+                        title={
+                          itemIsFavorite
+                            ? "Remove from wishlist"
+                            : "Add to wishlist"
+                        }
+                      >
+                        <FiHeart
+                          size={18}
+                          className={`transition-colors duration-300 ${
+                            itemIsFavorite
+                              ? "fill-red-500 text-red-500"
+                              : "text-[#284333]"
+                          }`}
+                        />
+                      </motion.button>
+                    </div>
 
-                      {/* PRODUCT DETAILS */}
+                    {/* PRODUCT DETAILS */}
+                    <Link
+                      to={`/products/${item.id}`}
+                      className="block"
+                    >
                       <div className="flex items-center justify-between gap-3 mt-4">
                         <h3 className="font-primary text-lg text-secondary group-hover:underline">
                           {item.name}

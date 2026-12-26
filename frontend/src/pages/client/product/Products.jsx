@@ -1,14 +1,19 @@
-import { useEffect, useState } from "react";
+
+import { useEffect, useState, useContext } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { FiHeart } from "react-icons/fi";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+
 import Topbar from "../../../components/client/Topbar";
 import Navbar from "../../../components/client/Navbar";
 import Footer from "../../../components/client/Footer";
 
-import { Link } from "react-router-dom";
-import { motion, AnimatePresence, useReducedMotion } from "motion/react";
-
 import ProductSort from "./ProductSort";
 import ProductTabs from "./ProductTabs";
 import ProductFilter from "./ProductFilter";
+
+import { WishlistContext } from "../../../context/wishlistContext";
+import { useAuth } from "../../../context/useAuth";
 
 const API_URL = "http://localhost:5001/api";
 
@@ -42,6 +47,12 @@ const getProductImage = (product) => {
 
 export default function Products() {
   const shouldReduceMotion = useReducedMotion();
+  const navigate = useNavigate();
+
+  const { user, isAuthenticated } = useAuth();
+  const wishlist = useContext(WishlistContext);
+
+  const { isFavorite, toggleWishlist } = wishlist || {};
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -82,7 +93,8 @@ export default function Products() {
         setProducts(productList);
 
         const highestPrice = productList.reduce(
-          (highest, product) => Math.max(highest, Number(product.price) || 0),
+          (highest, product) =>
+            Math.max(highest, Number(product.price) || 0),
           0,
         );
 
@@ -108,9 +120,30 @@ export default function Products() {
     return () => controller.abort();
   }, []);
 
+  // TOGGLE WISHLIST
+  const handleToggleWishlist = async (productId) => {
+    if (!isAuthenticated || user?.role !== "customer") {
+      navigate("/customer/login");
+      return;
+    }
+
+    if (!toggleWishlist) {
+      console.error("Wishlist context is not available.");
+      return;
+    }
+
+    try {
+      await toggleWishlist(productId);
+    } catch (error) {
+      console.error("Wishlist error:", error);
+      alert(error.message || "Unable to update wishlist.");
+    }
+  };
+
   // FILTER PRODUCTS
   const filteredProducts = products.filter((product) => {
-    const matchTab = activeTab === "all" || product.category === activeTab;
+    const matchTab =
+      activeTab === "all" || product.category === activeTab;
 
     const matchMaterial =
       selectedMaterials.length === 0 ||
@@ -144,7 +177,8 @@ export default function Products() {
   });
 
   const highestPrice = products.reduce(
-    (highest, product) => Math.max(highest, Number(product.price) || 0),
+    (highest, product) =>
+      Math.max(highest, Number(product.price) || 0),
     0,
   );
 
@@ -218,7 +252,10 @@ export default function Products() {
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
           >
-            <ProductTabs activeTab={activeTab} setActiveTab={setActiveTab} />
+            <ProductTabs
+              activeTab={activeTab}
+              setActiveTab={setActiveTab}
+            />
 
             <div className="flex items-center gap-2">
               <label htmlFor="product-sort">Sort By:</label>
@@ -283,13 +320,16 @@ export default function Products() {
                   <AnimatePresence mode="popLayout">
                     {sortedProducts.map((product, index) => {
                       const image = getProductImage(product);
+                      const favorite = isFavorite?.(product.id) || false;
 
                       return (
                         <motion.div
                           key={product.id}
                           layout
                           initial={
-                            shouldReduceMotion ? false : { opacity: 0, y: 25 }
+                            shouldReduceMotion
+                              ? false
+                              : { opacity: 0, y: 25 }
                           }
                           animate={{
                             opacity: 1,
@@ -308,28 +348,64 @@ export default function Products() {
                           }}
                           className="group flex flex-col"
                         >
-                          <Link to={`/products/${product.id}`}>
-                            <div className="overflow-hidden rounded-2xl bg-[#ebe7dc]">
-                              {image ? (
-                                <motion.img
-                                  src={image}
-                                  alt={product.name}
-                                  className="w-full aspect-4/5 object-cover"
-                                  whileHover={
-                                    shouldReduceMotion ? {} : { scale: 1.05 }
-                                  }
-                                  transition={{
-                                    duration: 0.6,
-                                    ease: "easeOut",
-                                  }}
-                                />
-                              ) : (
-                                <div className="w-full aspect-4/5 flex items-center justify-center text-sm text-gray-500">
-                                  No image available
-                                </div>
-                              )}
-                            </div>
+                          {/* PRODUCT IMAGE + WISHLIST */}
+                          <div className="relative">
+                            <Link to={`/products/${product.id}`}>
+                              <div className="overflow-hidden rounded-2xl bg-[#ebe7dc]">
+                                {image ? (
+                                  <motion.img
+                                    src={image}
+                                    alt={product.name}
+                                    className="w-full aspect-4/5 object-cover"
+                                    whileHover={
+                                      shouldReduceMotion
+                                        ? {}
+                                        : { scale: 1.05 }
+                                    }
+                                    transition={{
+                                      duration: 0.6,
+                                      ease: "easeOut",
+                                    }}
+                                  />
+                                ) : (
+                                  <div className="w-full aspect-4/5 flex items-center justify-center text-sm text-gray-500">
+                                    No image available
+                                  </div>
+                                )}
+                              </div>
+                            </Link>
 
+                            {/* WISHLIST BUTTON */}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleToggleWishlist(product.id)
+                              }
+                              aria-label={
+                                favorite
+                                  ? "Remove from wishlist"
+                                  : "Add to wishlist"
+                              }
+                              title={
+                                favorite
+                                  ? "Remove from Wishlist"
+                                  : "Add to Wishlist"
+                              }
+                              className="absolute top-3 right-3 z-10 w-10 h-10 rounded-full bg-white/95 shadow-md flex items-center justify-center hover:scale-110 transition-all duration-300"
+                            >
+                              <FiHeart
+                                size={19}
+                                className={`transition-colors duration-300 ${
+                                  favorite
+                                    ? "fill-red-500 text-red-500"
+                                    : "text-[#432828]"
+                                }`}
+                              />
+                            </button>
+                          </div>
+
+                          {/* PRODUCT INFORMATION */}
+                          <Link to={`/products/${product.id}`}>
                             <h2 className="mt-3 font-medium text-secondary group-hover:opacity-70 transition duration-300">
                               {product.name}
                             </h2>
@@ -350,7 +426,9 @@ export default function Products() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4 }}
                 >
-                  <h2 className="text-xl font-semibold">No products found</h2>
+                  <h2 className="text-xl font-semibold">
+                    No products found
+                  </h2>
 
                   <p className="text-gray-500 mt-2">
                     Try changing your filters.
