@@ -1,43 +1,42 @@
 const pool = require("../config/database");
 
+// ============================================
 // GET: Ambil semua wishlist customer
-
-const getMyReviews = async (req, res) => {
+// ============================================
+const getMyWishlist = async (req, res) => {
   try {
+    const customerId = req.user.id;
+
     const result = await pool.query(
       `SELECT
-          r.id,
-          r.product_id,
-          r.rating,
-          r.comment,
-          r.status,
-          r.created_at,
-          r.updated_at,
-          p.name AS product_name,
-          p.slug AS product_slug,
-          p.image_url AS product_image
-       FROM product_reviews r
-       JOIN products p ON p.id = r.product_id
-       WHERE r.customer_id = $1
-       ORDER BY r.created_at DESC`,
-      [req.user.id]
+          w.id AS wishlist_id,
+          w.created_at AS added_at,
+          p.*
+       FROM wishlists w
+       JOIN products p ON p.id = w.product_id
+       WHERE w.customer_id = $1
+       ORDER BY w.created_at DESC`,
+      [customerId]
     );
 
     return res.status(200).json({
       success: true,
       count: result.rows.length,
-      reviews: result.rows,
+      wishlist: result.rows,
     });
   } catch (error) {
-    console.error("Get my reviews error:", error);
+    console.error("Get wishlist error:", error);
+
     return res.status(500).json({
       success: false,
-      message: "Failed to fetch your reviews.",
+      message: "Failed to fetch your wishlist.",
     });
   }
 };
 
+// ============================================
 // POST: Tambahkan produk ke wishlist
+// ============================================
 const addToWishlist = async (req, res) => {
   try {
     const customerId = req.user.id;
@@ -99,7 +98,9 @@ const addToWishlist = async (req, res) => {
   }
 };
 
+// ============================================
 // DELETE: Hapus produk dari wishlist
+// ============================================
 const removeFromWishlist = async (req, res) => {
   try {
     const customerId = req.user.id;
@@ -141,7 +142,9 @@ const removeFromWishlist = async (req, res) => {
   }
 };
 
-// GET: Periksa apakah produk sudah menjadi favorit
+// ============================================
+// GET: Periksa status wishlist produk
+// ============================================
 const checkWishlistStatus = async (req, res) => {
   try {
     const customerId = req.user.id;
@@ -176,6 +179,9 @@ const checkWishlistStatus = async (req, res) => {
   }
 };
 
+// ============================================
+// EXPORT CONTROLLERS
+// ============================================
 module.exports = {
   getMyWishlist,
   addToWishlist,
