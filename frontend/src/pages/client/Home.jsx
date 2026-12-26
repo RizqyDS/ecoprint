@@ -1,10 +1,11 @@
-
 import Footer from "../../components/client/Footer";
 import Navbar from "../../components/client/Navbar";
 import Topbar from "../../components/client/Topbar";
 
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "motion/react";
+
+import HeroScene from "../../components/client/hero/HeroScene";
 
 // Reusable scroll reveal animation
 function Reveal({
@@ -231,11 +232,7 @@ export default function Home() {
                 ease: [0.22, 1, 0.36, 1],
               }}
             >
-              <img
-                src="./src/assets/img/hero.png"
-                alt="Botanical ecoprint collection"
-                className="w-full h-87.5 md:h-125 lg:h-155 object-cover"
-              />
+              <HeroScene />
             </motion.div>
 
           </div>
