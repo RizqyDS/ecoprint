@@ -20,6 +20,7 @@ import Account from "./pages/client/Account";
 import MyOrders from "./pages/client/MyOrders";
 import OrderDetail from "./pages/client/OrderDetail";
 import Wishlist from "./pages/client/Wishlist";
+import MyReviews from "./pages/client/MyReviews";
 
 // Admin Pages
 import Dashboard from "./pages/admin/Dashboard";
@@ -35,6 +36,7 @@ import AdminInventoryAdjustment from "./pages/admin/AdminInventoryAdjustment";
 import AdminInventoryOverview from "./pages/admin/AdminInventoryOverview";
 import AdminSettings from "./pages/admin/AdminSettings";
 import CustomerAnalytics from "./pages/admin/CustomerAnalytics";
+import AdminReviews from "./pages/admin/AdminReviews";
 
 // Login Page
 import Login from "./pages/auth/Login";
@@ -69,6 +71,7 @@ function App() {
             <Route path="/admin/products" element={<AdminProducts />} />
             <Route path="/admin/orders" element={<AdminOrder />} />
             <Route path="/admin/customers" element={<AdminCustomers />} />
+            <Route path="/admin/reviews" element={<AdminReviews />} />
             <Route path="/admin/sales" element={<AdminSales />} />
 
             <Route path="/admin/products/new" element={<AddProduct />} />
@@ -116,6 +119,8 @@ function App() {
             <Route path="/account/orders" element={<MyOrders />} />
 
             <Route path="/account/orders/:id" element={<OrderDetail />} />
+
+            <Route path="/account/reviews" element={<MyReviews />} />
 
             {/* Wishlist */}
             <Route path="/wishlist" element={<Wishlist />} />

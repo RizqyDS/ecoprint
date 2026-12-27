@@ -1,4 +1,3 @@
-
 const pool = require("../config/database");
 
 // GET: Ulasan produk yang sudah disetujui
@@ -21,7 +20,7 @@ const getProductReviews = async (req, res) => {
        WHERE r.product_id = $1
          AND r.status = 'approved'
        ORDER BY r.created_at DESC`,
-      [productId]
+      [productId],
     );
 
     const summary = await pool.query(
@@ -31,7 +30,7 @@ const getProductReviews = async (req, res) => {
        FROM product_reviews
        WHERE product_id = $1
          AND status = 'approved'`,
-      [productId]
+      [productId],
     );
 
     return res.status(200).json({
@@ -62,18 +61,12 @@ const getMyReviews = async (req, res) => {
           r.updated_at,
           p.name AS product_name,
           p.slug AS product_slug,
-          (
-            SELECT pi.image_url
-            FROM product_images pi
-            WHERE pi.product_id = p.id
-            ORDER BY pi.id ASC
-            LIMIT 1
-          ) AS product_image
+          p.image_url AS product_image
        FROM product_reviews r
        JOIN products p ON p.id = r.product_id
        WHERE r.customer_id = $1
        ORDER BY r.created_at DESC`,
-      [req.user.id]
+      [req.user.id],
     );
 
     return res.status(200).json({
@@ -83,6 +76,7 @@ const getMyReviews = async (req, res) => {
     });
   } catch (error) {
     console.error("Get my reviews error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to fetch your reviews.",
@@ -106,9 +100,11 @@ const createReview = async (req, res) => {
       });
     }
 
-    if (!Number.isInteger(reviewRating) ||
-        reviewRating < 1 ||
-        reviewRating > 5) {
+    if (
+      !Number.isInteger(reviewRating) ||
+      reviewRating < 1 ||
+      reviewRating > 5
+    ) {
       return res.status(400).json({
         success: false,
         message: "Rating must be between 1 and 5.",
@@ -138,7 +134,7 @@ const createReview = async (req, res) => {
     const product = await pool.query(
       `SELECT id FROM products
        WHERE id = $1 AND is_active = true`,
-      [productId]
+      [productId],
     );
 
     if (product.rows.length === 0) {
@@ -157,20 +153,21 @@ const createReview = async (req, res) => {
          AND oi.product_id = $2
          AND o.order_status = 'completed'
        LIMIT 1`,
-      [customerId, productId]
+      [customerId, productId],
     );
 
     if (purchase.rows.length === 0) {
       return res.status(403).json({
         success: false,
-        message: "You can only review products you have purchased and received.",
+        message:
+          "You can only review products you have purchased and received.",
       });
     }
 
     const existing = await pool.query(
       `SELECT id FROM product_reviews
        WHERE customer_id = $1 AND product_id = $2`,
-      [customerId, productId]
+      [customerId, productId],
     );
 
     if (existing.rows.length > 0) {
@@ -181,11 +178,16 @@ const createReview = async (req, res) => {
     }
 
     const result = await pool.query(
-      `INSERT INTO product_reviews
-        (product_id, customer_id, rating, comment, status)
-       VALUES ($1, $2, $3, $4, 'approved')
+      `INSERT INTO product_reviews (
+        product_id,
+        customer_id,
+        rating,
+        comment,
+        status
+      )
+        VALUES ($1, $2, $3, $4, 'pending')
        RETURNING *`,
-      [productId, customerId, reviewRating, cleanComment]
+      [productId, customerId, reviewRating, cleanComment],
     );
 
     return res.status(201).json({
@@ -217,9 +219,11 @@ const updateReview = async (req, res) => {
 
     const reviewRating = Number(rating);
 
-    if (!Number.isInteger(reviewRating) ||
-        reviewRating < 1 ||
-        reviewRating > 5) {
+    if (
+      !Number.isInteger(reviewRating) ||
+      reviewRating < 1 ||
+      reviewRating > 5
+    ) {
       return res.status(400).json({
         success: false,
         message: "Rating must be between 1 and 5.",
@@ -254,7 +258,7 @@ const updateReview = async (req, res) => {
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $3 AND customer_id = $4
        RETURNING *`,
-      [reviewRating, cleanComment, reviewId, req.user.id]
+      [reviewRating, cleanComment, reviewId, req.user.id],
     );
 
     if (result.rows.length === 0) {
@@ -287,7 +291,7 @@ const deleteReview = async (req, res) => {
       `DELETE FROM product_reviews
        WHERE id = $1 AND customer_id = $2
        RETURNING id`,
-      [reviewId, req.user.id]
+      [reviewId, req.user.id],
     );
 
     if (result.rows.length === 0) {
@@ -323,7 +327,7 @@ const getAllReviews = async (req, res) => {
        FROM product_reviews r
        JOIN users u ON u.id = r.customer_id
        JOIN products p ON p.id = r.product_id
-       ORDER BY r.created_at DESC`
+       ORDER BY r.created_at DESC`,
     );
 
     return res.status(200).json({
@@ -361,7 +365,7 @@ const updateReviewStatus = async (req, res) => {
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $2
        RETURNING *`,
-      [status, reviewId]
+      [status, reviewId],
     );
 
     if (result.rows.length === 0) {

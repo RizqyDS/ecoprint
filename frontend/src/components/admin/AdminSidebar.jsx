@@ -18,6 +18,7 @@ import {
   FiSliders,
   FiBarChart2,
   FiTrendingUp,
+  FiStar,
 } from "react-icons/fi";
 
 const navigation = [
@@ -42,6 +43,11 @@ const navigation = [
     path: "/admin/products",
   },
   {
+    icon: FiStar,
+    label: "Reviews",
+    path: "/admin/reviews",
+  },
+  {
     icon: FiActivity,
     label: "Stock Movements",
     path: "/admin/stock-movements",
@@ -60,7 +66,6 @@ const navigation = [
     icon: FiTrendingUp,
     label: "Customer Analytics",
     path: "/admin/customer-analytics",
-    
   },
   {
     icon: MdOutlineReport,

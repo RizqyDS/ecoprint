@@ -11,8 +11,6 @@ import { useCart } from "../../../context/useCart";
 import { useAuth } from "../../../context/useAuth";
 import { WishlistContext } from "../../../context/wishlistContext";
 
-import rating from "../../../assets/icons/rating.svg";
-
 import {
   FiArrowUpRight,
   FiMaximize2,
@@ -120,6 +118,21 @@ export default function ProductDetail() {
 
   const [cartMessage, setCartMessage] = useState("");
 
+  // PRODUCT REVIEWS
+  const [reviewSummary, setReviewSummary] = useState({
+    total_reviews: 0,
+    average_rating: "0",
+  });
+
+  const [reviews, setReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [myReview, setMyReview] = useState(null);
+
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState("");
+
   // TOGGLE WISHLIST
   const handleToggleWishlist = async (productId) => {
     if (!isAuthenticated || user?.role !== "customer") {
@@ -220,6 +233,111 @@ export default function ProductDetail() {
     return () => controller.abort();
   }, [id]);
 
+  // FETCH APPROVED PRODUCT REVIEWS
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchReviews = async () => {
+      try {
+        setReviewsLoading(true);
+
+        const response = await fetch(
+          `${API_URL}/reviews/product/${id}`,
+          { signal: controller.signal }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Failed to load reviews.");
+        }
+
+        setReviewSummary(
+          data.summary || {
+            total_reviews: 0,
+            average_rating: "0",
+          }
+        );
+
+        setReviews(
+          Array.isArray(data.reviews) ? data.reviews : []
+        );
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Fetch product reviews error:", error);
+
+          setReviewSummary({
+            total_reviews: 0,
+            average_rating: "0",
+          });
+
+          setReviews([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setReviewsLoading(false);
+        }
+      }
+    };
+
+    fetchReviews();
+
+    return () => controller.abort();
+  }, [id]);
+
+  // FETCH THE LOGGED-IN CUSTOMER'S REVIEW FOR THIS PRODUCT
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchMyReview = async () => {
+      if (!isAuthenticated || user?.role !== "customer") {
+        setMyReview(null);
+        return;
+      }
+
+      try {
+        const token = localStorage.getItem("arkaz-token");
+
+        if (!token) {
+          setMyReview(null);
+          return;
+        }
+
+        const response = await fetch(
+          `${API_URL}/reviews/my-reviews`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+            signal: controller.signal,
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(
+            data.message || "Failed to load your review."
+          );
+        }
+
+        const existingReview = (data.reviews || []).find(
+          (item) => String(item.product_id) === String(id)
+        );
+
+        setMyReview(existingReview || null);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Fetch my review error:", error);
+        }
+      }
+    };
+
+    fetchMyReview();
+
+    return () => controller.abort();
+  }, [id, isAuthenticated, user?.role]);
+
   // LOADING
   if (loading) {
     return (
@@ -270,7 +388,6 @@ export default function ProductDetail() {
 
   // PRODUCT IMAGES
   const images = getProductImages(product);
-
   const mainImage = selectedImage || images[0] || "";
 
   // PRODUCT INFORMATION
@@ -308,6 +425,61 @@ export default function ProductDetail() {
     window.setTimeout(() => {
       setCartMessage("");
     }, 3000);
+  };
+
+  // SUBMIT PRODUCT REVIEW
+  const handleSubmitReview = async (event) => {
+    event.preventDefault();
+
+    if (!isAuthenticated || user?.role !== "customer") {
+      navigate("/customer/login");
+      return;
+    }
+
+    if (myReview) return;
+
+    try {
+      setReviewSubmitting(true);
+      setReviewError("");
+
+      const token = localStorage.getItem("arkaz-token");
+
+      if (!token) {
+        navigate("/customer/login");
+        return;
+      }
+
+      const response = await fetch(`${API_URL}/reviews`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          product_id: product.id,
+          rating: reviewRating,
+          comment: reviewComment,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message || "Failed to submit review."
+        );
+      }
+
+      setMyReview(data.review);
+      setReviewComment("");
+      setReviewRating(5);
+    } catch (error) {
+      setReviewError(
+        error.message || "Unable to submit your review."
+      );
+    } finally {
+      setReviewSubmitting(false);
+    }
   };
 
   // ORDER
@@ -595,14 +767,31 @@ export default function ProductDetail() {
 
               {/* RATING */}
               <div className="flex items-center gap-3 mt-5">
-                <img
-                  src={rating}
-                  alt="Five star rating"
-                  className="w-16"
-                />
+                <div
+                  className="flex items-center gap-1 text-[#b78b42]"
+                  aria-label={`${Number(reviewSummary.average_rating || 0).toFixed(1)} out of 5 stars`}
+                >
+                  {Array.from({ length: 5 }, (_, index) => (
+                    <span key={index} className="text-sm">
+                      {index <
+                      Math.round(
+                        Number(reviewSummary.average_rating || 0)
+                      )
+                        ? "★"
+                        : "☆"}
+                    </span>
+                  ))}
+                </div>
 
                 <span className="text-[10px] text-[#858779]">
-                  4.9 · 32 reviews
+                  {Number(
+                    reviewSummary.average_rating || 0
+                  ).toFixed(1)}
+                  {" · "}
+                  {reviewSummary.total_reviews}{" "}
+                  {Number(reviewSummary.total_reviews) === 1
+                    ? "review"
+                    : "reviews"}
                 </span>
               </div>
 
@@ -944,30 +1133,43 @@ export default function ProductDetail() {
         </div>
       </motion.section>
 
-      {/* CUSTOMER REVIEW */}
+      {/* CUSTOMER REVIEWS */}
       <motion.section
         className="bg-primary py-16 lg:py-20"
         initial={shouldReduceMotion ? false : "hidden"}
         whileInView="visible"
-        viewport={{ once: true, amount: 0.3 }}
+        viewport={{ once: true, amount: 0.2 }}
       >
         <div className="container mx-auto px-4 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-10 lg:gap-16 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-10 lg:gap-16">
 
             {/* RATING SUMMARY */}
             <motion.div variants={fadeLeft}>
               <h2 className="text-5xl font-primary text-secondary">
-                4.9 / 5
+                {Number(
+                  reviewSummary.average_rating || 0
+                ).toFixed(1)}{" "}
+                / 5
               </h2>
 
-              <img
-                src={rating}
-                alt="Five star rating"
-                className="w-20 mt-3"
-              />
+              <div className="flex items-center gap-1 text-[#b78b42] mt-3 text-lg">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <span key={index}>
+                    {index <
+                    Math.round(
+                      Number(reviewSummary.average_rating || 0)
+                    )
+                      ? "★"
+                      : "☆"}
+                  </span>
+                ))}
+              </div>
 
               <p className="text-[11px] text-[#526354] mt-2">
-                32 reviews
+                {reviewSummary.total_reviews}{" "}
+                {Number(reviewSummary.total_reviews) === 1
+                  ? "review"
+                  : "reviews"}
               </p>
 
               <p className="text-[10px] text-[#858779] mt-4">
@@ -975,22 +1177,240 @@ export default function ProductDetail() {
               </p>
             </motion.div>
 
-            {/* FEATURED REVIEW */}
+            {/* REVIEW LIST */}
             <motion.div variants={fadeRight}>
-              <p className="text-[10px] text-[#858779] uppercase tracking-wider mb-4">
-                ★★★★★ &nbsp; Verified purchase
-              </p>
+              <h3 className="text-xl font-primary text-secondary mb-5">
+                Customer experiences
+              </h3>
 
-              <blockquote className="text-2xl sm:text-3xl font-primary leading-snug text-secondary">
-                “The leaf impressions are so delicate. I've worn it
-                as a scarf, a hair wrap, and even framed it. A
-                beautiful little work of art.”
-              </blockquote>
+              {reviewsLoading ? (
+                <p className="text-sm text-[#858779]">
+                  Loading customer reviews...
+                </p>
+              ) : reviews.length === 0 ? (
+                <div className="border-y border-[#deded3] py-7">
+                  <p className="text-sm text-[#526354]">
+                    No approved reviews yet.
+                  </p>
 
-              <p className="text-[10px] text-[#858779] mt-5">
-                Anna L. · October 12, 2026
-              </p>
+                  <p className="text-xs text-[#858779] mt-2">
+                    Be the first to share your experience with this piece.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-[#deded3]">
+                  {reviews.map((review) => (
+                    <article
+                      key={review.id}
+                      className="py-6 first:pt-0"
+                    >
+                      <div className="flex items-center gap-3">
+                        {review.customer_avatar ? (
+                          <img
+                            src={review.customer_avatar}
+                            alt={review.customer_name || "Customer"}
+                            className="w-10 h-10 rounded-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-[#e7e4d9] text-[#526354] flex items-center justify-center text-sm">
+                            {(review.customer_name || "C")
+                              .charAt(0)
+                              .toUpperCase()}
+                          </div>
+                        )}
+
+                        <div>
+                          <p className="text-xs text-secondary font-medium">
+                            {review.customer_name || "Arkaz customer"}
+                          </p>
+
+                          <p className="text-[10px] text-[#858779] mt-1">
+                            {review.created_at
+                              ? new Date(
+                                  review.created_at
+                                ).toLocaleDateString("en-US", {
+                                  year: "numeric",
+                                  month: "long",
+                                  day: "numeric",
+                                })
+                              : ""}
+                          </p>
+                        </div>
+
+                        <div
+                          className="ml-auto text-[#b78b42] text-sm"
+                          aria-label={`${review.rating} out of 5 stars`}
+                        >
+                          {"★".repeat(
+                            Number(review.rating) || 0
+                          )}
+
+                          <span className="text-[#deded3]">
+                            {"★".repeat(
+                              Math.max(
+                                0,
+                                5 - (Number(review.rating) || 0)
+                              )
+                            )}
+                          </span>
+                        </div>
+                      </div>
+
+                      {review.comment && (
+                        <p className="text-sm text-[#858779] leading-7 mt-4">
+                          {review.comment}
+                        </p>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
             </motion.div>
+          </div>
+
+          {/* REVIEW FORM */}
+          <div className="mt-12 pt-10 border-t border-[#deded3] max-w-3xl">
+            <h3 className="text-2xl font-primary text-secondary">
+              Share your experience
+            </h3>
+
+            <p className="text-xs text-[#858779] mt-2 leading-6">
+              Reviews are available to customers who have purchased
+              and received this product. Submitted reviews will appear
+              after admin approval.
+            </p>
+
+            {!isAuthenticated || user?.role !== "customer" ? (
+              <div className="mt-5">
+                <p className="text-xs text-[#526354]">
+                  Please log in with your customer account to write a review.
+                </p>
+
+                <Link
+                  to="/customer/login"
+                  className="inline-flex mt-4 px-5 py-3 bg-secondary text-white text-xs hover:bg-[#365b47] transition"
+                >
+                  Log in to review
+                </Link>
+              </div>
+            ) : myReview ? (
+              <div className="mt-5 p-5 bg-[#ebe9df]">
+                <p className="text-sm text-secondary font-medium">
+                  You have submitted a review for this product.
+                </p>
+
+                <p className="text-xs text-[#858779] mt-2">
+                  Current status:{" "}
+                  <span className="capitalize font-medium text-secondary">
+                    {myReview.status}
+                  </span>
+                </p>
+
+                {myReview.comment && (
+                  <p className="text-xs text-[#858779] mt-3 leading-6">
+                    “{myReview.comment}”
+                  </p>
+                )}
+
+                {myReview.status === "pending" && (
+                  <p className="text-[11px] text-[#858779] mt-3">
+                    Your review is waiting for admin approval.
+                  </p>
+                )}
+
+                {myReview.status === "rejected" && (
+                  <p className="text-[11px] text-[#858779] mt-3">
+                    This review was not approved. Please contact the store
+                    if you need assistance.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <form
+                onSubmit={handleSubmitReview}
+                className="mt-6 space-y-5"
+              >
+                <div>
+                  <label className="block text-xs text-[#526354] mb-2">
+                    Your rating
+                  </label>
+
+                  <div className="flex items-center gap-2">
+                    {Array.from({ length: 5 }, (_, index) => {
+                      const value = index + 1;
+
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => setReviewRating(value)}
+                          className={`text-2xl transition ${
+                            value <= reviewRating
+                              ? "text-[#b78b42]"
+                              : "text-[#c9c7bd]"
+                          }`}
+                          aria-label={`Rate ${value} out of 5`}
+                          aria-pressed={reviewRating === value}
+                        >
+                          ★
+                        </button>
+                      );
+                    })}
+
+                    <span className="text-xs text-[#858779] ml-2">
+                      {reviewRating} / 5
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="product-review-comment"
+                    className="block text-xs text-[#526354] mb-2"
+                  >
+                    Your comment (optional)
+                  </label>
+
+                  <textarea
+                    id="product-review-comment"
+                    value={reviewComment}
+                    onChange={(event) =>
+                      setReviewComment(event.target.value)
+                    }
+                    maxLength={2000}
+                    rows={4}
+                    placeholder="Tell us what you think about this product..."
+                    className="w-full border border-[#deded3] bg-[#fffefa] px-4 py-3 text-sm text-secondary outline-none focus:border-secondary resize-y"
+                  />
+
+                  <p className="text-[10px] text-[#858779] text-right mt-1">
+                    {reviewComment.length}/2000
+                  </p>
+                </div>
+
+                {reviewError && (
+                  <p role="alert" className="text-xs text-red-600">
+                    {reviewError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={reviewSubmitting}
+                  className="px-6 py-3 bg-secondary text-white text-xs hover:bg-[#365b47] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {reviewSubmitting
+                    ? "Submitting..."
+                    : "Submit review"}
+                </button>
+
+                <p className="text-[10px] text-[#858779]">
+                  Only one review can be submitted per product.
+                  You can edit it later from your account when that
+                  feature is available.
+                </p>
+              </form>
+            )}
           </div>
         </div>
       </motion.section>

@@ -121,163 +121,116 @@ export default function Home() {
       <Navbar />
 
       {/* HERO SECTION */}
-      <section className="bg-primary py-12">
-        <div className="container mx-auto px-4 lg:px-8">
+<section className="bg-primary">
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 items-center gap-10 lg:gap-12">
+  <div className="relative isolate min-h-[650px] lg:min-h-[720px] overflow-hidden">
 
-            {/* HERO CONTENT */}
-            <motion.div
-              className="flex flex-col gap-6 text-secondary order-2 lg:order-1"
-              initial={
-                shouldReduceMotion
-                  ? false
-                  : { opacity: 0, y: 35 }
-              }
-              animate={
-                shouldReduceMotion
-                  ? {}
-                  : { opacity: 1, y: 0 }
-              }
-              transition={{
-                duration: 0.9,
-                staggerChildren: 0.15,
-                ease: "easeOut",
-              }}
+    {/* FULL WIDTH 3D BACKGROUND */}
+    <HeroScene />
+
+    {/* SOFT OVERLAY FOR TEXT READABILITY */}
+    <div className="absolute inset-0 z-[1] pointer-events-none bg-gradient-to-r from-primary/95 via-primary/40 to-transparent" />
+
+    {/* HERO CONTENT */}
+    <div className="relative z-10 container mx-auto px-4 lg:px-8">
+
+      <div className="min-h-[650px] lg:min-h-[720px] flex items-center">
+
+        <motion.div
+          className="flex flex-col gap-6 text-secondary max-w-xl"
+          initial={
+            shouldReduceMotion
+              ? false
+              : { opacity: 0, y: 35 }
+          }
+          animate={
+            shouldReduceMotion
+              ? {}
+              : { opacity: 1, y: 0 }
+          }
+          transition={{
+            duration: 0.9,
+            ease: "easeOut",
+          }}
+        >
+          <motion.p
+            className="text-[11px] md:text-[13px] font-secondary font-medium"
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+            animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.1 }}
+          >
+            BOTANICAL PRINTS. EVERYDAY POETRY.
+          </motion.p>
+
+          <motion.h1
+            className="text-5xl md:text-6xl xl:text-7xl font-primary leading-tight"
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 25 }}
+            animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.2 }}
+          >
+            Nature leaves an impression.
+          </motion.h1>
+
+          <motion.p
+            className="text-sm md:text-base max-w-lg font-secondary leading-7"
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+            animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.35 }}
+          >
+            One leaf. One moment. One of a kind. Discover naturally dyed
+            pieces that bring the quiet beauty of the outdoors into your
+            everyday.
+          </motion.p>
+
+          <motion.div
+            className="flex flex-wrap items-center gap-5"
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+            animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.5 }}
+          >
+            <Link
+              to="/products"
+              className="bg-secondary text-primary py-3 px-5 rounded-md hover:opacity-90 hover:-translate-y-1 transition duration-300"
             >
-              <motion.p
-                className="text-[11px] md:text-[13px] font-secondary font-medium"
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
-                animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, delay: 0.1 }}
-              >
-                BOTANICAL PRINTS. EVERYDAY POETRY.
-              </motion.p>
+              Explore the collection
+              <span className="ml-3">↗</span>
+            </Link>
 
-              <motion.h1
-                className="text-5xl md:text-6xl xl:text-7xl font-primary leading-tight"
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 25 }}
-                animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
-                transition={{ duration: 0.8, delay: 0.2 }}
-              >
-                Nature leaves an impression.
-              </motion.h1>
-
-              <motion.p
-                className="text-sm md:text-base max-w-lg font-secondary leading-7"
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
-                animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
-                transition={{ duration: 0.8, delay: 0.35 }}
-              >
-                One leaf. One moment. One of a kind. Discover naturally dyed
-                pieces that bring the quiet beauty of the outdoors into your
-                everyday.
-              </motion.p>
-
-              <motion.div
-                className="flex flex-wrap items-center gap-5"
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
-                animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
-                transition={{ duration: 0.8, delay: 0.5 }}
-              >
-                <Link
-                  to="/products"
-                  className="bg-secondary text-primary py-3 px-5 rounded-md hover:opacity-90 hover:-translate-y-1 transition duration-300"
-                >
-                  Explore the collection
-                  <span className="ml-3">↗</span>
-                </Link>
-
-                <Link
-                  to="/story"
-                  className="text-secondary underline underline-offset-4 text-sm hover:opacity-70 transition"
-                >
-                  Meet our craft
-                </Link>
-              </motion.div>
-
-              <motion.div
-                className="flex items-center gap-3 mt-4"
-                initial={shouldReduceMotion ? false : { opacity: 0 }}
-                animate={shouldReduceMotion ? {} : { opacity: 1 }}
-                transition={{ duration: 0.8, delay: 0.65 }}
-              >
-                <img
-                  src="./src/assets/icons/flower.svg"
-                  alt="Flower"
-                  className="h-8 w-8"
-                />
-
-                <p className="text-xs md:text-sm font-secondary">
-                  Small batches. Natural fibers. Never two alike.
-                </p>
-              </motion.div>
-            </motion.div>
-
-            {/* HERO IMAGE */}
-            <motion.div
-              className="order-1 lg:order-2 overflow-hidden"
-              initial={
-                shouldReduceMotion
-                  ? false
-                  : { opacity: 0, scale: 1.05 }
-              }
-              animate={
-                shouldReduceMotion
-                  ? {}
-                  : { opacity: 1, scale: 1 }
-              }
-              transition={{
-                duration: 1.2,
-                ease: [0.22, 1, 0.36, 1],
-              }}
+            <Link
+              to="/story"
+              className="text-secondary underline underline-offset-4 text-sm hover:opacity-70 transition"
             >
-              <HeroScene />
-            </motion.div>
+              Meet our craft
+            </Link>
+          </motion.div>
 
-          </div>
+          <motion.div
+            className="flex items-center gap-3 mt-4"
+            initial={shouldReduceMotion ? false : { opacity: 0 }}
+            animate={shouldReduceMotion ? {} : { opacity: 1 }}
+            transition={{ duration: 0.8, delay: 0.65 }}
+          >
+            <img
+              src="./src/assets/icons/flower.svg"
+              alt="Flower"
+              className="h-8 w-8"
+            />
 
-          {/* BRAND VALUES */}
-          <div className="flex flex-col md:flex-row items-center justify-between md:items-center gap-8 py-8 border-b border-secondary/20">
+            <p className="text-xs md:text-sm font-secondary">
+              Small batches. Natural fibers. Never two alike.
+            </p>
+          </motion.div>
+        </motion.div>
 
-            {[
-              {
-                image: "./src/assets/icons/vector.svg",
-                text: "Printed with real leaves",
-              },
-              {
-                image: "./src/assets/icons/hand-heart.svg",
-                text: "Handcrafted in small batches",
-              },
-              {
-                image: "./src/assets/icons/sprout.svg",
-                text: "Natural dyes & fibers",
-              },
-              {
-                image: "./src/assets/icons/package.svg",
-                text: "Thoughtfully packaged",
-              },
-            ].map((item, index) => (
-              <Reveal
-                key={item.text}
-                delay={index * 0.12}
-                className="flex items-center gap-2"
-              >
-                <img
-                  src={item.image}
-                  alt=""
-                  className="w-5 h-5"
-                />
+      </div>
+    </div>
 
-                <p className="text-xs md:text-sm text-secondary">
-                  {item.text}
-                </p>
-              </Reveal>
-            ))}
+  </div>
 
-          </div>
-        </div>
-      </section>
+  {/* BRAND VALUES */}
+  {/* Pertahankan kode BRAND VALUES kamu yang sebelumnya di sini */}
+
+</section>
 
       {/* FEATURED PRODUCTS */}
       <section className="bg-primary py-20">

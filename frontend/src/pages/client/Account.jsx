@@ -13,6 +13,7 @@ import {
   FiEdit2,
   FiCheck,
   FiLock,
+  FiStar,
 } from "react-icons/fi";
 
 import Navbar from "../../components/client/Navbar";
@@ -78,11 +79,7 @@ export default function Account() {
 
     if (!file) return;
 
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-    ];
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
     if (!allowedTypes.includes(file.type)) {
       setError("Only JPG, PNG, and WEBP images are allowed.");
@@ -154,7 +151,7 @@ export default function Account() {
   // Remove avatar
   const handleRemoveAvatar = async () => {
     const confirmed = window.confirm(
-      "Are you sure you want to remove your profile photo?"
+      "Are you sure you want to remove your profile photo?",
     );
 
     if (!confirmed) return;
@@ -244,11 +241,7 @@ export default function Account() {
     try {
       setChangingPassword(true);
 
-      await changePassword(
-        currentPassword,
-        newPassword,
-        confirmPassword
-      );
+      await changePassword(currentPassword, newPassword, confirmPassword);
 
       setCurrentPassword("");
       setNewPassword("");
@@ -279,7 +272,6 @@ export default function Account() {
 
       <main className="bg-background min-h-[70vh] py-16 md:py-24">
         <div className="container mx-auto px-4 lg:px-8 max-w-5xl">
-
           {/* PAGE HEADING */}
           <div className="mb-12">
             <p className="text-xs tracking-widest text-secondary mb-4">
@@ -297,10 +289,8 @@ export default function Account() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-
             {/* ACCOUNT INFORMATION */}
             <section className="md:col-span-2 border border-secondary/20 p-6 md:p-8">
-
               <div className="flex items-center justify-between gap-4 mb-8">
                 <div className="flex items-center gap-3">
                   <FiUser size={22} className="text-secondary" />
@@ -313,10 +303,8 @@ export default function Account() {
 
               {/* PROFILE AVATAR */}
               <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-8 mb-8 border-b border-secondary/10">
-
                 <div className="relative shrink-0">
                   <div className="w-28 h-28 rounded-full overflow-hidden bg-[#284333] border border-secondary/20 flex items-center justify-center">
-
                     {currentAvatar ? (
                       <img
                         src={currentAvatar}
@@ -328,7 +316,6 @@ export default function Account() {
                         {getInitials(user?.name)}
                       </span>
                     )}
-
                   </div>
 
                   <div className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-background border border-secondary/20 flex items-center justify-center text-secondary">
@@ -350,7 +337,6 @@ export default function Account() {
                   </p>
 
                   <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 mt-5">
-
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
@@ -372,7 +358,6 @@ export default function Account() {
                         {removing ? "Removing..." : "Remove Photo"}
                       </button>
                     )}
-
                   </div>
 
                   <input
@@ -388,7 +373,6 @@ export default function Account() {
               {/* IMAGE PREVIEW */}
               {selectedFile && previewUrl && (
                 <div className="mb-8 p-5 border border-secondary/20">
-
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="text-sm font-medium text-secondary">
                       Photo Preview
@@ -450,13 +434,10 @@ export default function Account() {
 
               {/* USER INFORMATION */}
               <div className="space-y-6">
-
                 {/* FULL NAME */}
                 <div>
                   <div className="flex items-center justify-between gap-3 mb-3">
-                    <p className="text-xs text-secondary/60">
-                      FULL NAME
-                    </p>
+                    <p className="text-xs text-secondary/60">FULL NAME</p>
 
                     {!isEditing && (
                       <button
@@ -478,7 +459,9 @@ export default function Account() {
                         <input
                           type="text"
                           value={editedName}
-                          onChange={(event) => setEditedName(event.target.value)}
+                          onChange={(event) =>
+                            setEditedName(event.target.value)
+                          }
                           maxLength={100}
                           autoFocus
                           disabled={savingProfile}
@@ -526,9 +509,7 @@ export default function Account() {
 
                   <div className="flex items-center gap-3 text-secondary">
                     <FiMail size={17} />
-                    <p className="text-sm break-all">
-                      {user?.email || "-"}
-                    </p>
+                    <p className="text-sm break-all">{user?.email || "-"}</p>
                   </div>
 
                   <p className="text-xs text-secondary/40 mt-2">
@@ -540,13 +521,9 @@ export default function Account() {
 
                 {/* ACCOUNT TYPE */}
                 <div>
-                  <p className="text-xs text-secondary/60 mb-2">
-                    ACCOUNT TYPE
-                  </p>
+                  <p className="text-xs text-secondary/60 mb-2">ACCOUNT TYPE</p>
 
-                  <p className="text-sm text-secondary capitalize">
-                    Customer
-                  </p>
+                  <p className="text-sm text-secondary capitalize">Customer</p>
                 </div>
 
                 <div className="border-t border-secondary/10" />
@@ -561,10 +538,7 @@ export default function Account() {
                     </h3>
                   </div>
 
-                  <form
-                    onSubmit={handleChangePassword}
-                    className="space-y-5"
-                  >
+                  <form onSubmit={handleChangePassword} className="space-y-5">
                     <div>
                       <label className="block text-xs text-secondary/60 mb-2">
                         CURRENT PASSWORD
@@ -592,9 +566,7 @@ export default function Account() {
                       <input
                         type={showPasswords ? "text" : "password"}
                         value={newPassword}
-                        onChange={(event) =>
-                          setNewPassword(event.target.value)
-                        }
+                        onChange={(event) => setNewPassword(event.target.value)}
                         required
                         minLength={8}
                         autoComplete="new-password"
@@ -633,7 +605,6 @@ export default function Account() {
                         }
                         className="accent-[#284333]"
                       />
-
                       Show passwords
                     </label>
 
@@ -659,13 +630,11 @@ export default function Account() {
                     </button>
                   </form>
                 </div>
-
               </div>
             </section>
 
             {/* ACCOUNT MENU */}
             <aside className="flex flex-col gap-4">
-
               <Link
                 to="/account/orders"
                 className="group border border-secondary/20 p-6 hover:bg-secondary hover:text-background transition"
@@ -679,12 +648,30 @@ export default function Account() {
                   />
                 </div>
 
-                <h3 className="text-xl font-primary">
-                  My Orders
-                </h3>
+                <h3 className="text-xl font-primary">My Orders</h3>
 
                 <p className="text-xs mt-2 opacity-70 leading-5">
                   View your order history and order status.
+                </p>
+              </Link>
+
+              <Link
+                to="/account/reviews"
+                className="group border border-secondary/20 p-6 hover:bg-secondary hover:text-background transition"
+              >
+                <div className="flex items-center justify-between mb-5">
+                  <FiStar size={23} />
+
+                  <FiArrowRight
+                    size={18}
+                    className="group-hover:translate-x-1 transition"
+                  />
+                </div>
+
+                <h3 className="text-xl font-primary">My Reviews</h3>
+
+                <p className="text-xs mt-2 opacity-70 leading-5">
+                  View, edit, and manage your product reviews.
                 </p>
               </Link>
 
@@ -694,9 +681,7 @@ export default function Account() {
                 className="flex items-center justify-between border border-secondary/20 p-6 text-secondary hover:bg-secondary hover:text-background transition text-left"
               >
                 <div>
-                  <h3 className="text-xl font-primary">
-                    Sign Out
-                  </h3>
+                  <h3 className="text-xl font-primary">Sign Out</h3>
 
                   <p className="text-xs mt-2 opacity-70">
                     Log out from your account.
@@ -705,7 +690,6 @@ export default function Account() {
 
                 <FiLogOut size={20} />
               </button>
-
             </aside>
           </div>
         </div>
