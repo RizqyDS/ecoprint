@@ -1,6 +1,13 @@
+require("dotenv").config();
+
+console.log("MIDTRANS ENV CHECK:", {
+  serverKeyPrefix: process.env.MIDTRANS_SERVER_KEY?.slice(0, 14),
+  clientKeyPrefix: process.env.MIDTRANS_CLIENT_KEY?.slice(0, 14),
+  isProduction: process.env.MIDTRANS_IS_PRODUCTION,
+});
+
 const express = require("express");
 const cors = require("cors");
-require("dotenv").config();
 
 const db = require("./config/database");
 const authRoutes = require("./routes/authRoutes");
@@ -13,6 +20,7 @@ const customerRoutes = require("./routes/customerRoutes");
 const discountRoutes = require("./routes/discountRoutes");
 const wishlistRoutes = require("./routes/wishlistRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
 
 const app = express();
 
@@ -62,6 +70,8 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/products", productRoutes);
 // Order routes
 app.use("/api/orders", orderRoutes);
+// Payment routes
+app.use("/api/payments", paymentRoutes);
 // Stock Movement routes
 app.use("/api/stock-movements", stockMovementRoutes);
 // Settings routes

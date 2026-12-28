@@ -72,6 +72,8 @@ export default function Checkout() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [orderResult, setOrderResult] = useState(null);
+  const [paymentAccessToken, setPaymentAccessToken] = useState("");
+  const [isCreatingPayment, setIsCreatingPayment] = useState(false);
 
   // ==========================================
   // DISCOUNT STATES
@@ -177,6 +179,52 @@ export default function Checkout() {
   };
 
   // ==========================================
+  // CREATE MIDTRANS PAYMENT
+  // ==========================================
+
+  const handlePayNow = async (orderId, accessToken) => {
+    setIsCreatingPayment(true);
+    setErrorMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/payments/create`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token && {
+            Authorization: `Bearer ${token}`,
+          }),
+        },
+        body: JSON.stringify({
+          order_id: orderId,
+          payment_access_token: accessToken,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Failed to create payment.");
+      }
+
+      if (!data.payment?.redirect_url) {
+        throw new Error("Midtrans payment URL is unavailable.");
+      }
+
+      // Redirect customer to Midtrans Snap.
+      window.location.assign(data.payment.redirect_url);
+    } catch (error) {
+      console.error("Create payment error:", error);
+
+      setErrorMessage(
+        error.message || "Unable to open the payment page. Please try again.",
+      );
+    } finally {
+      setIsCreatingPayment(false);
+    }
+  };
+
+  // ==========================================
   // SUBMIT ORDER
   // ==========================================
 
@@ -269,9 +317,22 @@ export default function Checkout() {
         throw new Error(data.message || "Failed to create order.");
       }
 
-      // Clear cart only after successful order creation.
+      // Save order and payment access token.
       setOrderResult(data.order);
+      setPaymentAccessToken(data.order.payment_access_token || "");
+
+      // Clear cart after successful order creation.
       clearCart();
+
+      // Immediately create Midtrans payment session.
+      if (!data.order.payment_access_token) {
+        setErrorMessage(
+          "Order created, but payment access token is missing. Please contact support.",
+        );
+        return;
+      }
+
+      await handlePayNow(data.order.id, data.order.payment_access_token);
     } catch (error) {
       console.error("Checkout error:", error);
 
@@ -426,6 +487,19 @@ export default function Checkout() {
                     Shipping status:{" "}
                     <strong>{orderResult.shipping_status}</strong>
                   </p>
+                </div>
+
+                <div className="mt-6">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handlePayNow(orderResult.id, paymentAccessToken)
+                    }
+                    disabled={isCreatingPayment || !paymentAccessToken}
+                    className="w-full md:w-auto px-8 py-3 bg-secondary text-primary text-sm uppercase tracking-wider hover:opacity-90 disabled:opacity-50"
+                  >
+                    {isCreatingPayment ? "Opening Payment..." : "Pay Now"}
+                  </button>
                 </div>
 
                 <Link
