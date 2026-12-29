@@ -4,6 +4,8 @@ const router = express.Router();
 const {
   createPayment,
   getPaymentStatus,
+  getPaymentFinish,
+  redirectPaymentFinish,
   handleMidtransNotification,
 } = require("../controllers/paymentController");
 
@@ -20,5 +22,11 @@ router.post("/create", optionalAuthenticateToken, createPayment);
 
 // Check payment status
 router.get("/status/:orderId", optionalAuthenticateToken, getPaymentStatus);
+
+// Payment finish redirect
+router.get("/finish-redirect", redirectPaymentFinish);
+
+// Get payment finish details
+router.get("/finish/:midtransOrderId", getPaymentFinish);
 
 module.exports = router;

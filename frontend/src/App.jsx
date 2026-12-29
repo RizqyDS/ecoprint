@@ -15,12 +15,14 @@ import Journal from "./pages/client/Journal";
 import Story from "./pages/client/Story";
 import Process from "./pages/client/Process";
 import Checkout from "./pages/client/checkout/Checkout";
+import PaymentFinish from "./pages/client/checkout/PaymentFinish";
 import Cart from "./pages/client/Cart";
 import Account from "./pages/client/Account";
 import MyOrders from "./pages/client/MyOrders";
 import OrderDetail from "./pages/client/OrderDetail";
 import Wishlist from "./pages/client/Wishlist";
 import MyReviews from "./pages/client/MyReviews";
+import NotificationCenter from "./pages/client/NotificationCenter";
 
 // Admin Pages
 import Dashboard from "./pages/admin/Dashboard";
@@ -38,7 +40,7 @@ import AdminSettings from "./pages/admin/AdminSettings";
 import CustomerAnalytics from "./pages/admin/CustomerAnalytics";
 import AdminReviews from "./pages/admin/AdminReviews";
 
-// Login Page
+// Login Pages
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 import CustomerLogin from "./pages/auth/CustomerLogin";
@@ -48,33 +50,61 @@ function App() {
     <AuthProvider>
       <WishlistProvider>
         <Routes>
-          {/* Client Routes */}
+          {/* ==========================================
+              CLIENT ROUTES - PUBLIC
+          ========================================== */}
+
           <Route path="/" element={<Home />} />
+
           <Route path="/products" element={<Products />} />
+
           <Route path="/products/:id" element={<ProductDetail />} />
+
           <Route path="/checkout" element={<Checkout />} />
+
+          <Route path="/payment/finish" element={<PaymentFinish />} />
+
           <Route path="/journal" element={<Journal />} />
+
           <Route path="/story" element={<Story />} />
+
           <Route path="/process" element={<Process />} />
+
           <Route path="/cart" element={<Cart />} />
 
-          {/* Login Route */}
+          {/* ==========================================
+              AUTHENTICATION ROUTES
+          ========================================== */}
+
           <Route path="/login" element={<Login />} />
+
           <Route path="/forgot-password" element={<ForgotPassword />} />
+
           <Route path="/reset-password" element={<ResetPassword />} />
+
           <Route path="/register" element={<Register />} />
+
           <Route path="/customer/login" element={<CustomerLogin />} />
 
-          {/* Owner and Admin Routes */}
+          {/* ==========================================
+              OWNER AND ADMIN ROUTES
+          ========================================== */}
+
           <Route element={<ProtectedRoute allowedRoles={["owner", "admin"]} />}>
             <Route path="/admin" element={<Dashboard />} />
+
             <Route path="/admin/products" element={<AdminProducts />} />
+
             <Route path="/admin/orders" element={<AdminOrder />} />
+
             <Route path="/admin/customers" element={<AdminCustomers />} />
+
             <Route path="/admin/reviews" element={<AdminReviews />} />
+
             <Route path="/admin/sales" element={<AdminSales />} />
 
             <Route path="/admin/products/new" element={<AddProduct />} />
+
             <Route path="/admin/products/edit/:id" element={<EditProduct />} />
 
             <Route
@@ -83,7 +113,10 @@ function App() {
             />
           </Route>
 
-          {/* Owner Only Routes */}
+          {/* ==========================================
+              OWNER ONLY ROUTES
+          ========================================== */}
+
           <Route element={<ProtectedRoute allowedRoles={["owner"]} />}>
             <Route path="/admin/discounts" element={<Discounts />} />
 
@@ -105,7 +138,10 @@ function App() {
             <Route path="/admin/settings" element={<AdminSettings />} />
           </Route>
 
-          {/* Customer Routes */}
+          {/* ==========================================
+              CUSTOMER ROUTES - PROTECTED
+          ========================================== */}
+
           <Route
             element={
               <ProtectedRoute
@@ -122,11 +158,26 @@ function App() {
 
             <Route path="/account/reviews" element={<MyReviews />} />
 
-            {/* Wishlist */}
             <Route path="/wishlist" element={<Wishlist />} />
           </Route>
 
-          {/* Unauthorized */}
+          {/* ==========================================
+              NOTIFICATION CENTER
+              CUSTOMER, ADMIN, OWNER
+          ========================================== */}
+
+          <Route
+            element={
+              <ProtectedRoute allowedRoles={["customer", "admin", "owner"]} />
+            }
+          >
+            <Route path="/notifications" element={<NotificationCenter />} />
+          </Route>
+
+          {/* ==========================================
+              UNAUTHORIZED
+          ========================================== */}
+
           <Route
             path="/unauthorized"
             element={

@@ -25,15 +25,34 @@ const canAccessOrder = (req, order, token) => {
     req.user?.role === "customer" &&
     String(req.user.id) === String(order.user_id);
 
-  return (
-    isOwner ||
-    verifyAccessToken(token, order.payment_access_token_hash)
-  );
+  return isOwner || verifyAccessToken(token, order.payment_access_token_hash);
 };
 
 const getAccessToken = (req) =>
-  req.body?.payment_access_token ||
-  req.headers["x-payment-access-token"];
+  req.body?.payment_access_token || req.headers["x-payment-access-token"];
+
+// ==========================================
+// CREATE NOTIFICATION
+// ==========================================
+
+const createNotification = async (
+  client,
+  { userId, orderId, type, title, message, link, metadata = {} },
+) => {
+  await client.query(
+    `INSERT INTO notifications (
+      user_id,
+      order_id,
+      type,
+      title,
+      message,
+      link,
+      metadata
+    )
+    VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [userId, orderId, type, title, message, link, JSON.stringify(metadata)],
+  );
+};
 
 // ==========================================
 // CREATE MIDTRANS SNAP PAYMENT
@@ -61,7 +80,7 @@ const createPayment = async (req, res) => {
        FROM orders
        WHERE id = $1
        FOR UPDATE`,
-      [order_id]
+      [order_id],
     );
 
     if (orderResult.rows.length === 0) {
@@ -122,7 +141,7 @@ const createPayment = async (req, res) => {
          AND snap_token IS NOT NULL
        ORDER BY created_at DESC
        LIMIT 1`,
-      [order.id]
+      [order.id],
     );
 
     if (existingResult.rows.length > 0) {
@@ -193,7 +212,7 @@ const createPayment = async (req, res) => {
         transaction.redirect_url,
         grossAmount,
         order.currency || "IDR",
-      ]
+      ],
     );
 
     await client.query("COMMIT");
@@ -245,7 +264,7 @@ const getPaymentStatus = async (req, res) => {
         payment_access_token_hash
        FROM orders
        WHERE id = $1`,
-      [orderId]
+      [orderId],
     );
 
     if (orderResult.rows.length === 0) {
@@ -282,7 +301,7 @@ const getPaymentStatus = async (req, res) => {
        WHERE order_id = $1
        ORDER BY created_at DESC
        LIMIT 1`,
-      [order.id]
+      [order.id],
     );
 
     return res.status(200).json({
@@ -303,6 +322,99 @@ const getPaymentStatus = async (req, res) => {
       message: "Failed to retrieve payment status.",
     });
   }
+};
+
+// ==========================================
+// GET PAYMENT FINISH DETAILS
+// GET /api/payments/finish/:midtransOrderId
+// ==========================================
+
+const getPaymentFinish = async (req, res) => {
+  try {
+    const { midtransOrderId } = req.params;
+
+    if (!midtransOrderId) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment order ID is required.",
+      });
+    }
+
+    const result = await db.query(
+      `SELECT
+        o.order_number,
+        o.total,
+        o.currency,
+        o.payment_status,
+        o.order_status,
+        pt.midtrans_order_id,
+        pt.gross_amount,
+        pt.transaction_status,
+        pt.payment_type,
+        pt.transaction_time,
+        pt.paid_at,
+        pt.created_at
+       FROM payment_transactions pt
+       JOIN orders o ON o.id = pt.order_id
+       WHERE pt.midtrans_order_id = $1
+       LIMIT 1`,
+      [midtransOrderId],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Payment transaction not found.",
+      });
+    }
+
+    const data = result.rows[0];
+
+    return res.status(200).json({
+      success: true,
+      order: {
+        order_number: data.order_number,
+        total: data.total,
+        currency: data.currency,
+        payment_status: data.payment_status,
+        order_status: data.order_status,
+      },
+      payment: {
+        midtrans_order_id: data.midtrans_order_id,
+        gross_amount: data.gross_amount,
+        transaction_status: data.transaction_status,
+        payment_type: data.payment_type,
+        transaction_time: data.transaction_time,
+        paid_at: data.paid_at,
+        created_at: data.created_at,
+      },
+    });
+  } catch (error) {
+    console.error("Get payment finish error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve payment details.",
+    });
+  }
+};
+
+// ==========================================
+// REDIRECT MIDTRANS TO LOCALHOST
+// GET /api/payments/finish-redirect
+// ==========================================
+
+const redirectPaymentFinish = (req, res) => {
+  const params = new URLSearchParams({
+    order_id: String(req.query.order_id || ""),
+    status_code: String(req.query.status_code || ""),
+    transaction_status: String(req.query.transaction_status || ""),
+  });
+
+  return res.redirect(
+    302,
+    `http://localhost:5173/payment/finish?${params.toString()}`,
+  );
 };
 
 // ==========================================
@@ -327,12 +439,7 @@ const handleMidtransNotification = async (req, res) => {
     expiry_time,
   } = notification;
 
-  if (
-    !order_id ||
-    !status_code ||
-    !gross_amount ||
-    !signature_key
-  ) {
+  if (!order_id || !status_code || !gross_amount || !signature_key) {
     return res.status(400).json({
       success: false,
       message: "Invalid notification payload.",
@@ -353,7 +460,7 @@ const handleMidtransNotification = async (req, res) => {
 
     const receivedBuffer = Buffer.from(
       String(signature_key).toLowerCase(),
-      "hex"
+      "hex",
     );
 
     const expectedBuffer = Buffer.from(expectedSignature, "hex");
@@ -378,7 +485,7 @@ const handleMidtransNotification = async (req, res) => {
          FROM payment_transactions
          WHERE midtrans_order_id = $1
          FOR UPDATE`,
-        [order_id]
+        [order_id],
       );
 
       if (paymentResult.rows.length === 0) {
@@ -412,7 +519,7 @@ const handleMidtransNotification = async (req, res) => {
          FROM orders
          WHERE id = $1
          FOR UPDATE`,
-        [payment.order_id]
+        [payment.order_id],
       );
 
       if (orderResult.rows.length === 0) {
@@ -426,17 +533,10 @@ const handleMidtransNotification = async (req, res) => {
 
       const isSuccessful =
         String(status_code) === "200" &&
-        (
-          transaction_status === "settlement" ||
-          (
-            transaction_status === "capture" &&
-            fraud_status === "accept"
-          )
-        );
+        (transaction_status === "settlement" ||
+          (transaction_status === "capture" && fraud_status === "accept"));
 
-      const newPaymentStatus = isSuccessful
-        ? "paid"
-        : transaction_status;
+      const newPaymentStatus = transaction_status;
 
       await client.query(
         `UPDATE payment_transactions
@@ -464,18 +564,73 @@ const handleMidtransNotification = async (req, res) => {
           isSuccessful,
           JSON.stringify(notification),
           payment.id,
-        ]
+        ],
       );
 
-      // Do not downgrade a paid order because of a delayed notification.
-      if (isSuccessful) {
+      // ==========================================
+      // UPDATE ORDER AND CREATE NOTIFICATIONS
+      // ==========================================
+
+      if (isSuccessful && orderResult.rows[0].payment_status !== "paid") {
+        const order = orderResult.rows[0];
+
+        // Update order payment status
         await client.query(
           `UPDATE orders
-           SET payment_status = 'paid',
-               updated_at = NOW()
-           WHERE id = $1`,
-          [payment.order_id]
+     SET payment_status = 'paid',
+         updated_at = NOW()
+     WHERE id = $1`,
+          [payment.order_id],
         );
+
+        // ------------------------------------------
+        // CUSTOMER NOTIFICATION
+        // ------------------------------------------
+
+        if (order.user_id) {
+          await createNotification(client, {
+            userId: order.user_id,
+            orderId: order.id,
+            type: "payment_success",
+            title: "Payment Successful!",
+            message: `Payment for order ${order.order_number} has been received successfully.`,
+            link: `/account/orders/${order.id}`,
+            metadata: {
+              order_number: order.order_number,
+              payment_type: payment_type || null,
+              transaction_id: transaction_id || null,
+              gross_amount: gross_amount,
+            },
+          });
+        }
+
+        // ------------------------------------------
+        // ADMIN AND OWNER NOTIFICATIONS
+        // ------------------------------------------
+
+        const adminResult = await client.query(
+          `SELECT id
+     FROM users
+     WHERE role IN ('owner', 'admin')
+     AND is_active = TRUE`,
+        );
+
+        for (const admin of adminResult.rows) {
+          await createNotification(client, {
+            userId: admin.id,
+            orderId: order.id,
+            type: "payment_success",
+            title: "Payment Received",
+            message: `Order ${order.order_number} has been paid successfully.`,
+            link: `/admin/orders`,
+            metadata: {
+              order_number: order.order_number,
+              customer_email: order.email,
+              payment_type: payment_type || null,
+              gross_amount: gross_amount,
+            },
+          });
+        }
       }
 
       await client.query("COMMIT");
@@ -503,5 +658,7 @@ const handleMidtransNotification = async (req, res) => {
 module.exports = {
   createPayment,
   getPaymentStatus,
+  getPaymentFinish,
+  redirectPaymentFinish,
   handleMidtransNotification,
 };

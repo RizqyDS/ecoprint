@@ -1,11 +1,5 @@
 require("dotenv").config();
 
-console.log("MIDTRANS ENV CHECK:", {
-  serverKeyPrefix: process.env.MIDTRANS_SERVER_KEY?.slice(0, 14),
-  clientKeyPrefix: process.env.MIDTRANS_CLIENT_KEY?.slice(0, 14),
-  isProduction: process.env.MIDTRANS_IS_PRODUCTION,
-});
-
 const express = require("express");
 const cors = require("cors");
 
@@ -21,6 +15,7 @@ const discountRoutes = require("./routes/discountRoutes");
 const wishlistRoutes = require("./routes/wishlistRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
 
 const app = express();
 
@@ -84,5 +79,7 @@ app.use("/api/discounts", discountRoutes);
 app.use("/api/wishlist", wishlistRoutes);
 // Review routes
 app.use("/api/reviews", reviewRoutes);
+// Notification routes
+app.use("/api/notifications", notificationRoutes);
 
 module.exports = app;

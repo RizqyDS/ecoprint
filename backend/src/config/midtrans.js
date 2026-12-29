@@ -21,12 +21,6 @@ const snap = new midtransClient.Snap({
   clientKey: process.env.MIDTRANS_CLIENT_KEY,
 });
 
-console.log("MIDTRANS SDK CHECK:", {
-  serverKeyPrefix: process.env.MIDTRANS_SERVER_KEY?.slice(0, 14),
-  clientKeyPrefix: process.env.MIDTRANS_CLIENT_KEY?.slice(0, 14),
-  production: isProduction,
-});
-
 const coreApi = new midtransClient.CoreApi({
   isProduction,
   serverKey: process.env.MIDTRANS_SERVER_KEY,

@@ -1,4 +1,3 @@
-
 const pool = require("../config/database");
 const crypto = require("crypto");
 
@@ -17,6 +16,63 @@ const generateOrderNumber = () => {
 // Parse boolean safely
 const parseBoolean = (value) => {
   return value === true || value === "true";
+};
+
+// ==========================================
+// NOTIFICATION HELPERS
+// ==========================================
+
+const createNotification = async (
+  client,
+  { userId, orderId, type, title, message, link, metadata = {} },
+) => {
+  if (!userId) return;
+
+  await client.query(
+    `INSERT INTO notifications (
+      user_id,
+      order_id,
+      type,
+      title,
+      message,
+      link,
+      metadata
+    )
+    VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      userId,
+      orderId || null,
+      type,
+      title,
+      message,
+      link || null,
+      JSON.stringify(metadata),
+    ],
+  );
+};
+
+const notifyAdmins = async (
+  client,
+  { orderId, type, title, message, metadata = {} },
+) => {
+  const adminResult = await client.query(
+    `SELECT id
+     FROM users
+     WHERE role IN ('owner', 'admin')
+       AND is_active = TRUE`,
+  );
+
+  for (const admin of adminResult.rows) {
+    await createNotification(client, {
+      userId: admin.id,
+      orderId,
+      type,
+      title,
+      message,
+      link: "/admin/orders",
+      metadata,
+    });
+  }
 };
 
 // ==========================================
@@ -112,19 +168,13 @@ const createOrder = async (req, res) => {
         });
       }
 
-      itemMap.set(
-        productId,
-        (itemMap.get(productId) || 0) + quantity
-      );
+      itemMap.set(productId, (itemMap.get(productId) || 0) + quantity);
     }
 
-    const requestedItems = Array.from(
-      itemMap,
-      ([product_id, quantity]) => ({
-        product_id,
-        quantity,
-      })
-    );
+    const requestedItems = Array.from(itemMap, ([product_id, quantity]) => ({
+      product_id,
+      quantity,
+    }));
 
     // Connect database and begin transaction
     client = await pool.connect();
@@ -147,14 +197,11 @@ const createOrder = async (req, res) => {
          AND is_active = TRUE
        ORDER BY id ASC
        FOR UPDATE`,
-      [productIds]
+      [productIds],
     );
 
     const products = new Map(
-      productsResult.rows.map((product) => [
-        String(product.id),
-        product,
-      ])
+      productsResult.rows.map((product) => [String(product.id), product]),
     );
 
     // Validate products and calculate subtotal
@@ -163,7 +210,7 @@ const createOrder = async (req, res) => {
 
       if (!product) {
         const error = new Error(
-          `Product with ID ${item.product_id} was not found or is inactive.`
+          `Product with ID ${item.product_id} was not found or is inactive.`,
         );
         error.statusCode = 400;
         throw error;
@@ -171,7 +218,7 @@ const createOrder = async (req, res) => {
 
       if (Number(product.stock) < item.quantity) {
         const error = new Error(
-          `Insufficient stock for ${product.name}. Available: ${product.stock}, Requested: ${item.quantity}.`
+          `Insufficient stock for ${product.name}. Available: ${product.stock}, Requested: ${item.quantity}.`,
         );
         error.statusCode = 400;
         throw error;
@@ -205,16 +252,14 @@ const createOrder = async (req, res) => {
     let discountAmount = 0;
 
     if (discount_code && String(discount_code).trim()) {
-      const normalizedCode = String(discount_code)
-        .trim()
-        .toUpperCase();
+      const normalizedCode = String(discount_code).trim().toUpperCase();
 
       const discountResult = await client.query(
         `SELECT *
          FROM discounts
          WHERE UPPER(code) = $1
          FOR UPDATE`,
-        [normalizedCode]
+        [normalizedCode],
       );
 
       if (discountResult.rows.length === 0) {
@@ -227,63 +272,49 @@ const createOrder = async (req, res) => {
       const now = new Date();
 
       if (!discount.is_active) {
-        const error = new Error(
-          "This discount code is inactive."
-        );
+        const error = new Error("This discount code is inactive.");
         error.statusCode = 400;
         throw error;
       }
 
       if (new Date(discount.starts_at) > now) {
-        const error = new Error(
-          "This discount code is not available yet."
-        );
+        const error = new Error("This discount code is not available yet.");
         error.statusCode = 400;
         throw error;
       }
 
-      if (
-        discount.expires_at &&
-        new Date(discount.expires_at) <= now
-      ) {
-        const error = new Error(
-          "This discount code has expired."
-        );
+      if (discount.expires_at && new Date(discount.expires_at) <= now) {
+        const error = new Error("This discount code has expired.");
         error.statusCode = 400;
         throw error;
       }
 
       if (
         discount.usage_limit !== null &&
-        Number(discount.usage_count) >=
-          Number(discount.usage_limit)
+        Number(discount.usage_count) >= Number(discount.usage_limit)
       ) {
         const error = new Error(
-          "This discount code has reached its usage limit."
+          "This discount code has reached its usage limit.",
         );
         error.statusCode = 400;
         throw error;
       }
 
       if (subtotal < Number(discount.min_purchase)) {
-        const minimum = Number(discount.min_purchase)
-          .toLocaleString("id-ID");
+        const minimum = Number(discount.min_purchase).toLocaleString("id-ID");
 
-        const error = new Error(
-          `Minimum purchase is Rp${minimum}.`
-        );
+        const error = new Error(`Minimum purchase is Rp${minimum}.`);
         error.statusCode = 400;
         throw error;
       }
 
       if (discount.discount_type === "percentage") {
-        discountAmount =
-          (subtotal * Number(discount.discount_value)) / 100;
+        discountAmount = (subtotal * Number(discount.discount_value)) / 100;
 
         if (discount.max_discount !== null) {
           discountAmount = Math.min(
             discountAmount,
-            Number(discount.max_discount)
+            Number(discount.max_discount),
           );
         }
       } else if (discount.discount_type === "fixed") {
@@ -294,13 +325,9 @@ const createOrder = async (req, res) => {
         throw error;
       }
 
-      discountAmount = Math.min(
-        Math.max(discountAmount, 0),
-        subtotal
-      );
+      discountAmount = Math.min(Math.max(discountAmount, 0), subtotal);
 
-      discountAmount =
-        Math.round(discountAmount * 100) / 100;
+      discountAmount = Math.round(discountAmount * 100) / 100;
 
       discountId = discount.id;
       appliedDiscountCode = discount.code;
@@ -308,16 +335,11 @@ const createOrder = async (req, res) => {
 
     const total = Math.max(
       0,
-      Math.round(
-        (subtotal + shippingFee - discountAmount) * 100
-      ) / 100
+      Math.round((subtotal + shippingFee - discountAmount) * 100) / 100,
     );
 
     // Get logged-in customer ID
-    const userId =
-      req.user?.role === "customer"
-        ? req.user.id
-        : null;
+    const userId = req.user?.role === "customer" ? req.user.id : null;
 
     const orderNumber = generateOrderNumber();
 
@@ -325,9 +347,7 @@ const createOrder = async (req, res) => {
     // GENERATE PAYMENT ACCESS TOKEN
     // ==========================================
 
-    const paymentAccessToken = crypto
-      .randomBytes(32)
-      .toString("hex");
+    const paymentAccessToken = crypto.randomBytes(32).toString("hex");
 
     const paymentAccessTokenHash = crypto
       .createHash("sha256")
@@ -402,9 +422,7 @@ const createOrder = async (req, res) => {
         discountAmount,
         total,
         "IDR",
-        delivery_method === "pickup"
-          ? "confirmed"
-          : "pending",
+        delivery_method === "pickup" ? "confirmed" : "pending",
         "pending",
         "unpaid",
         parseBoolean(is_gift),
@@ -412,7 +430,7 @@ const createOrder = async (req, res) => {
         order_notes || null,
         userId,
         paymentAccessTokenHash,
-      ]
+      ],
     );
 
     const order = orderResult.rows[0];
@@ -439,7 +457,7 @@ const createOrder = async (req, res) => {
           item.product_price,
           item.quantity,
           item.subtotal,
-        ]
+        ],
       );
     }
 
@@ -454,7 +472,7 @@ const createOrder = async (req, res) => {
            usage_count = usage_count + 1,
            updated_at = NOW()
          WHERE id = $1`,
-        [discountId]
+        [discountId],
       );
 
       await client.query(
@@ -474,9 +492,44 @@ const createOrder = async (req, res) => {
           userId,
           normalizedEmail,
           discountAmount,
-        ]
+        ],
       );
     }
+
+    // ==========================================
+    // CREATE ORDER NOTIFICATIONS
+    // ==========================================
+
+    // CUSTOMER NOTIFICATION
+    if (userId) {
+      await createNotification(client, {
+        userId,
+        orderId: order.id,
+        type: "order_created",
+        title: "Order Placed Successfully!",
+        message: `Your order ${order.order_number} has been placed successfully. Please complete your payment.`,
+        link: `/account/orders/${order.id}`,
+        metadata: {
+          order_number: order.order_number,
+          total: order.total,
+          payment_status: order.payment_status,
+        },
+      });
+    }
+
+    // ADMIN AND OWNER NOTIFICATIONS
+    await notifyAdmins(client, {
+      orderId: order.id,
+      type: "new_order",
+      title: "New Order Received",
+      message: `A new order ${order.order_number} has been received.`,
+      metadata: {
+        order_number: order.order_number,
+        customer_name: `${first_name} ${last_name}`,
+        customer_email: normalizedEmail,
+        total: order.total,
+      },
+    });
 
     // ==========================================
     // COMMIT TRANSACTION
@@ -512,10 +565,7 @@ const createOrder = async (req, res) => {
       try {
         await client.query("ROLLBACK");
       } catch (rollbackError) {
-        console.error(
-          "Create order rollback error:",
-          rollbackError
-        );
+        console.error("Create order rollback error:", rollbackError);
       }
     }
 
@@ -523,8 +573,7 @@ const createOrder = async (req, res) => {
 
     return res.status(error.statusCode || 500).json({
       success: false,
-      message:
-        error.message || "Failed to create order.",
+      message: error.message || "Failed to create order.",
     });
   } finally {
     if (client) {
@@ -663,7 +712,7 @@ const getMyOrders = async (req, res) => {
       GROUP BY o.id
       ORDER BY o.created_at DESC
       `,
-      [req.user.id]
+      [req.user.id],
     );
 
     return res.status(200).json({
@@ -745,7 +794,7 @@ const getMyOrderById = async (req, res) => {
 
       GROUP BY o.id
       `,
-      [id, req.user.id]
+      [id, req.user.id],
     );
 
     if (result.rows.length === 0) {
@@ -760,10 +809,7 @@ const getMyOrderById = async (req, res) => {
       order: result.rows[0],
     });
   } catch (error) {
-    console.error(
-      "Get customer order detail error:",
-      error
-    );
+    console.error("Get customer order detail error:", error);
 
     return res.status(500).json({
       success: false,
@@ -805,7 +851,7 @@ const cancelMyOrder = async (req, res) => {
        WHERE id = $1
          AND user_id = $2
        FOR UPDATE`,
-      [id, req.user.id]
+      [id, req.user.id],
     );
 
     if (orderResult.rows.length === 0) {
@@ -818,7 +864,7 @@ const cancelMyOrder = async (req, res) => {
 
     if (order.order_status !== "pending") {
       const error = new Error(
-        `This order cannot be cancelled because its status is ${order.order_status}.`
+        `This order cannot be cancelled because its status is ${order.order_status}.`,
       );
 
       error.statusCode = 400;
@@ -827,7 +873,7 @@ const cancelMyOrder = async (req, res) => {
 
     if (order.payment_status !== "unpaid") {
       const error = new Error(
-        "This order cannot be cancelled because payment has already been made. Please contact Arkaz Studio."
+        "This order cannot be cancelled because payment has already been made. Please contact Arkaz Studio.",
       );
 
       error.statusCode = 400;
@@ -836,7 +882,7 @@ const cancelMyOrder = async (req, res) => {
 
     if (order.inventory_deducted) {
       const error = new Error(
-        "This order requires inventory review before cancellation. Please contact Arkaz Studio."
+        "This order requires inventory review before cancellation. Please contact Arkaz Studio.",
       );
 
       error.statusCode = 409;
@@ -850,8 +896,36 @@ const cancelMyOrder = async (req, res) => {
          updated_at = CURRENT_TIMESTAMP
        WHERE id = $1
        RETURNING *`,
-      [id]
+      [id],
     );
+
+    // ==========================================
+    // ORDER CANCELLATION NOTIFICATIONS
+    // ==========================================
+
+    await createNotification(client, {
+      userId: req.user.id,
+      orderId: order.id,
+      type: "order_cancelled",
+      title: "Order Cancelled",
+      message: `Your order ${order.order_number} has been cancelled successfully.`,
+      link: `/account/orders/${order.id}`,
+      metadata: {
+        order_number: order.order_number,
+        cancelled_by: "customer",
+      },
+    });
+
+    await notifyAdmins(client, {
+      orderId: order.id,
+      type: "order_cancelled",
+      title: "Order Cancelled by Customer",
+      message: `Customer has cancelled order ${order.order_number}.`,
+      metadata: {
+        order_number: order.order_number,
+        cancelled_by: "customer",
+      },
+    });
 
     await client.query("COMMIT");
     transactionStarted = false;
@@ -866,22 +940,15 @@ const cancelMyOrder = async (req, res) => {
       try {
         await client.query("ROLLBACK");
       } catch (rollbackError) {
-        console.error(
-          "Cancel order rollback error:",
-          rollbackError
-        );
+        console.error("Cancel order rollback error:", rollbackError);
       }
     }
 
-    console.error(
-      "Cancel customer order error:",
-      error
-    );
+    console.error("Cancel customer order error:", error);
 
     return res.status(error.statusCode || 500).json({
       success: false,
-      message:
-        error.message || "Failed to cancel order.",
+      message: error.message || "Failed to cancel order.",
     });
   } finally {
     if (client) {
@@ -961,7 +1028,7 @@ const getOrderById = async (req, res) => {
 
       GROUP BY o.id
       `,
-      [id]
+      [id],
     );
 
     if (result.rows.length === 0) {
@@ -1029,7 +1096,7 @@ const updateOrderStatus = async (req, res) => {
        FROM orders
        WHERE id = $1
        FOR UPDATE`,
-      [id]
+      [id],
     );
 
     if (orderResult.rows.length === 0) {
@@ -1062,11 +1129,9 @@ const updateOrderStatus = async (req, res) => {
       cancelled: ["confirmed"],
     };
 
-    if (
-      !allowedTransitions[currentStatus]?.includes(order_status)
-    ) {
+    if (!allowedTransitions[currentStatus]?.includes(order_status)) {
       const error = new Error(
-        `Cannot change order status from ${currentStatus} to ${order_status}.`
+        `Cannot change order status from ${currentStatus} to ${order_status}.`,
       );
 
       error.statusCode = 400;
@@ -1074,12 +1139,9 @@ const updateOrderStatus = async (req, res) => {
     }
 
     // Prevent cancellation of paid orders until refund workflow exists
-    if (
-      order_status === "cancelled" &&
-      order.payment_status === "paid"
-    ) {
+    if (order_status === "cancelled" && order.payment_status === "paid") {
       const error = new Error(
-        "Paid orders cannot be cancelled before the refund process is completed."
+        "Paid orders cannot be cancelled before the refund process is completed.",
       );
 
       error.statusCode = 409;
@@ -1095,7 +1157,7 @@ const updateOrderStatus = async (req, res) => {
        WHERE order_id = $1
        GROUP BY product_id
        ORDER BY product_id ASC`,
-      [id]
+      [id],
     );
 
     const items = itemsResult.rows;
@@ -1109,16 +1171,14 @@ const updateOrderStatus = async (req, res) => {
         items.some((item) => item.product_id === null)
       ) {
         const error = new Error(
-          "Cannot deduct inventory because one or more products are unavailable."
+          "Cannot deduct inventory because one or more products are unavailable.",
         );
 
         error.statusCode = 400;
         throw error;
       }
 
-      const productIds = items.map(
-        (item) => item.product_id
-      );
+      const productIds = items.map((item) => item.product_id);
 
       const productsResult = await client.query(
         `SELECT id, name, stock
@@ -1126,20 +1186,15 @@ const updateOrderStatus = async (req, res) => {
          WHERE id = ANY($1::BIGINT[])
          ORDER BY id ASC
          FOR UPDATE`,
-        [productIds]
+        [productIds],
       );
 
       const products = new Map(
-        productsResult.rows.map((product) => [
-          String(product.id),
-          product,
-        ])
+        productsResult.rows.map((product) => [String(product.id), product]),
       );
 
       if (products.size !== productIds.length) {
-        const error = new Error(
-          "One or more products could not be found."
-        );
+        const error = new Error("One or more products could not be found.");
 
         error.statusCode = 400;
         throw error;
@@ -1147,16 +1202,11 @@ const updateOrderStatus = async (req, res) => {
 
       // Validate stock before deduction
       for (const item of items) {
-        const product = products.get(
-          String(item.product_id)
-        );
+        const product = products.get(String(item.product_id));
 
-        if (
-          Number(product.stock) <
-          Number(item.quantity)
-        ) {
+        if (Number(product.stock) < Number(item.quantity)) {
           const error = new Error(
-            `Insufficient stock for ${product.name}. Available: ${product.stock}, Required: ${item.quantity}.`
+            `Insufficient stock for ${product.name}. Available: ${product.stock}, Required: ${item.quantity}.`,
           );
 
           error.statusCode = 400;
@@ -1166,9 +1216,7 @@ const updateOrderStatus = async (req, res) => {
 
       // Deduct stock and record stock movement
       for (const item of items) {
-        const product = products.get(
-          String(item.product_id)
-        );
+        const product = products.get(String(item.product_id));
 
         const stockBefore = Number(product.stock);
         const quantity = Number(item.quantity);
@@ -1181,12 +1229,12 @@ const updateOrderStatus = async (req, res) => {
            WHERE id = $2
              AND stock >= $1
            RETURNING id, stock`,
-          [quantity, item.product_id]
+          [quantity, item.product_id],
         );
 
         if (updateResult.rows.length === 0) {
           const error = new Error(
-            "Stock changed during the operation. Please try again."
+            "Stock changed during the operation. Please try again.",
           );
 
           error.statusCode = 409;
@@ -1217,7 +1265,7 @@ const updateOrderStatus = async (req, res) => {
             Number(updateResult.rows[0].stock),
             id,
             `Stock deducted for order ${order.order_number}`,
-          ]
+          ],
         );
       }
 
@@ -1225,7 +1273,7 @@ const updateOrderStatus = async (req, res) => {
         `UPDATE orders
          SET inventory_deducted = TRUE
          WHERE id = $1`,
-        [id]
+        [id],
       );
     }
 
@@ -1238,16 +1286,14 @@ const updateOrderStatus = async (req, res) => {
         items.some((item) => item.product_id === null)
       ) {
         const error = new Error(
-          "Cannot restore inventory because one or more product references are missing."
+          "Cannot restore inventory because one or more product references are missing.",
         );
 
         error.statusCode = 400;
         throw error;
       }
 
-      const productIds = items.map(
-        (item) => item.product_id
-      );
+      const productIds = items.map((item) => item.product_id);
 
       const productsResult = await client.query(
         `SELECT id, name, stock
@@ -1255,19 +1301,16 @@ const updateOrderStatus = async (req, res) => {
          WHERE id = ANY($1::BIGINT[])
          ORDER BY id ASC
          FOR UPDATE`,
-        [productIds]
+        [productIds],
       );
 
       const products = new Map(
-        productsResult.rows.map((product) => [
-          String(product.id),
-          product,
-        ])
+        productsResult.rows.map((product) => [String(product.id), product]),
       );
 
       if (products.size !== productIds.length) {
         const error = new Error(
-          "Cannot restore inventory because one or more products no longer exist."
+          "Cannot restore inventory because one or more products no longer exist.",
         );
 
         error.statusCode = 400;
@@ -1275,9 +1318,7 @@ const updateOrderStatus = async (req, res) => {
       }
 
       for (const item of items) {
-        const product = products.get(
-          String(item.product_id)
-        );
+        const product = products.get(String(item.product_id));
 
         const stockBefore = Number(product.stock);
         const quantity = Number(item.quantity);
@@ -1289,12 +1330,12 @@ const updateOrderStatus = async (req, res) => {
              updated_at = CURRENT_TIMESTAMP
            WHERE id = $2
            RETURNING id, stock`,
-          [quantity, item.product_id]
+          [quantity, item.product_id],
         );
 
         if (updateResult.rows.length === 0) {
           const error = new Error(
-            `Could not restore stock for ${product.name}.`
+            `Could not restore stock for ${product.name}.`,
           );
 
           error.statusCode = 409;
@@ -1325,7 +1366,7 @@ const updateOrderStatus = async (req, res) => {
             Number(updateResult.rows[0].stock),
             id,
             `Stock restored for cancelled order ${order.order_number}`,
-          ]
+          ],
         );
       }
 
@@ -1333,7 +1374,7 @@ const updateOrderStatus = async (req, res) => {
         `UPDATE orders
          SET inventory_deducted = FALSE
          WHERE id = $1`,
-        [id]
+        [id],
       );
     }
 
@@ -1347,8 +1388,62 @@ const updateOrderStatus = async (req, res) => {
          updated_at = CURRENT_TIMESTAMP
        WHERE id = $2
        RETURNING *`,
-      [order_status, id]
+      [order_status, id],
     );
+
+    // ==========================================
+    // CUSTOMER ORDER STATUS NOTIFICATION
+    // ==========================================
+
+    const statusNotifications = {
+      confirmed: {
+        type: "order_confirmed",
+        title: "Order Confirmed!",
+        message: `Your order ${order.order_number} has been confirmed and is ready for processing.`,
+      },
+
+      processing: {
+        type: "order_processing",
+        title: "Order Is Being Processed",
+        message: `Your order ${order.order_number} is now being prepared by Arkaz Studio.`,
+      },
+
+      shipped: {
+        type: "order_shipped",
+        title: "Your Order Has Been Shipped!",
+        message: `Your order ${order.order_number} has been shipped.`,
+      },
+
+      completed: {
+        type: "order_completed",
+        title: "Order Completed!",
+        message: `Your order ${order.order_number} has been completed. Thank you for shopping with Arkaz Studio!`,
+      },
+
+      cancelled: {
+        type: "order_cancelled",
+        title: "Order Cancelled",
+        message: `Your order ${order.order_number} has been cancelled by Arkaz Studio.`,
+      },
+    };
+
+    const notification = statusNotifications[order_status];
+
+    if (notification && order.user_id) {
+      await createNotification(client, {
+        userId: order.user_id,
+        orderId: order.id,
+        type: notification.type,
+        title: notification.title,
+        message: notification.message,
+        link: `/account/orders/${order.id}`,
+        metadata: {
+          order_number: order.order_number,
+          previous_status: currentStatus,
+          new_status: order_status,
+        },
+      });
+    }
 
     await client.query("COMMIT");
     transactionStarted = false;
@@ -1364,10 +1459,7 @@ const updateOrderStatus = async (req, res) => {
       try {
         await client.query("ROLLBACK");
       } catch (rollbackError) {
-        console.error(
-          "Rollback error:",
-          rollbackError
-        );
+        console.error("Rollback error:", rollbackError);
       }
 
       transactionStarted = false;
@@ -1377,8 +1469,7 @@ const updateOrderStatus = async (req, res) => {
 
     return res.status(error.statusCode || 500).json({
       success: false,
-      message:
-        error.message || "Failed to update order status.",
+      message: error.message || "Failed to update order status.",
     });
   } finally {
     if (client) {
