@@ -16,6 +16,7 @@ const wishlistRoutes = require("./routes/wishlistRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
+const shippingRoutes = require("./routes/shippingRoutes");
 
 const app = express();
 
@@ -81,5 +82,7 @@ app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/reviews", reviewRoutes);
 // Notification routes
 app.use("/api/notifications", notificationRoutes);
+// Shippping routes
+app.use("/api/shipping", shippingRoutes);
 
 module.exports = app;

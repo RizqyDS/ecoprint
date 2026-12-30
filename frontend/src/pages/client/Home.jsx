@@ -5,15 +5,12 @@ import Topbar from "../../components/client/Topbar";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "motion/react";
 
-import HeroScene from "../../components/client/hero/HeroScene";
+import heroImage from "../../assets/hero/arkaz-hero-bg.png";
+
+import HeroAtmosphere from "../../components/client/hero/HeroAtmosphere";
 
 // Reusable scroll reveal animation
-function Reveal({
-  children,
-  className = "",
-  delay = 0,
-  direction = "up",
-}) {
+function Reveal({ children, className = "", delay = 0, direction = "up" }) {
   const shouldReduceMotion = useReducedMotion();
 
   const directions = {
@@ -121,121 +118,130 @@ export default function Home() {
       <Navbar />
 
       {/* HERO SECTION */}
-<section className="bg-primary">
+      <section className="bg-[#f7f1e8] text-[#203b2a]">
+        <div className="relative isolate min-h-[720px] lg:min-h-[860px] overflow-hidden">
+          {/* PHOTOREALISTIC BACKGROUND */}
+          <img
+            src={heroImage}
+            alt="Arkaz Studio botanical ecoprint collection"
+            className="absolute inset-0 w-full h-full object-cover object-[center_40%]"
+          />
 
-  <div className="relative isolate min-h-[650px] lg:min-h-[720px] overflow-hidden">
+          <HeroAtmosphere />
 
-    {/* FULL WIDTH 3D BACKGROUND */}
-    <HeroScene />
+          {/* TEXT READABILITY */}
+          <div className="absolute inset-0 z-[1] pointer-events-none bg-gradient-to-r from-[#f7f1e8]/55 via-[#f7f1e8]/45 to-transparent" />
 
-    {/* SOFT OVERLAY FOR TEXT READABILITY */}
-    <div className="absolute inset-0 z-[1] pointer-events-none bg-gradient-to-r from-primary/95 via-primary/40 to-transparent" />
+          {/* HERO CONTENT */}
+          <div className="relative z-10 container mx-auto px-6 lg:px-8">
+            <div className="min-h-[720px] lg:min-h-[760px] flex items-center">
+              <motion.div
+                className="flex flex-col gap-6 max-w-[620px] py-20 lg:py-0"
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 30 }}
+                animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
+                transition={{ duration: 0.9, ease: "easeOut" }}
+              >
+                {/* EYEBROW */}
+                <div className="flex items-center gap-4">
+                  <p className="text-xs md:text-sm font-secondary font-semibold tracking-[0.22em] text-[#77815e]">
+                    HANDMADE ECOPRINT
+                  </p>
+                  <span className="w-12 h-px bg-[#77815e]" />
+                </div>
 
-    {/* HERO CONTENT */}
-    <div className="relative z-10 container mx-auto px-4 lg:px-8">
+                {/* HEADLINE */}
+                <motion.h1
+                  className="font-primary text-[52px] sm:text-6xl lg:text-[76px] leading-[0.98] tracking-[0.015em] text-[#203b2a]"
+                  initial={shouldReduceMotion ? false : { opacity: 0, y: 25 }}
+                  animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
+                  transition={{ duration: 0.8, delay: 0.2 }}
+                >
+                  Nature’s Imprint in
+                  <br />
+                  Every Piece
+                </motion.h1>
 
-      <div className="min-h-[650px] lg:min-h-[720px] flex items-center">
+                {/* DESCRIPTION */}
+                <motion.p
+                  className="max-w-[580px] text-secondary text-sm md:text-lg leading-7 font-secondary"
+                  initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+                  animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
+                  transition={{ duration: 0.8, delay: 0.35 }}
+                >
+                  Unique, eco-friendly products made with natural plant prints,
+                  celebrating the beauty of nature in everyday life.
+                </motion.p>
 
-        <motion.div
-          className="flex flex-col gap-6 text-secondary max-w-xl"
-          initial={
-            shouldReduceMotion
-              ? false
-              : { opacity: 0, y: 35 }
-          }
-          animate={
-            shouldReduceMotion
-              ? {}
-              : { opacity: 1, y: 0 }
-          }
-          transition={{
-            duration: 0.9,
-            ease: "easeOut",
-          }}
-        >
-          <motion.p
-            className="text-[11px] md:text-[13px] font-secondary font-medium"
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
-            animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.1 }}
-          >
-            BOTANICAL PRINTS. EVERYDAY POETRY.
-          </motion.p>
+                {/* BUTTONS */}
+                <motion.div
+                  className="flex flex-wrap items-center gap-4 pt-1"
+                  initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+                  animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
+                  transition={{ duration: 0.8, delay: 0.5 }}
+                >
+                  <Link
+                    to="/products"
+                    className="inline-flex items-center gap-4 rounded-md bg-[#203b2a] px-7 py-4 text-sm md:text-base text-[#f7f1e8] transition duration-300 hover:bg-[#34543b] hover:-translate-y-1"
+                  >
+                    Shop Now
+                    <span className="text-lg">→</span>
+                  </Link>
 
-          <motion.h1
-            className="text-5xl md:text-6xl xl:text-7xl font-primary leading-tight"
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 25 }}
-            animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
-          >
-            Nature leaves an impression.
-          </motion.h1>
+                  <Link
+                    to="/process"
+                    className="inline-flex items-center justify-center rounded-md border border-[#203b2a] px-7 py-4 text-sm md:text-base text-[#203b2a] transition duration-300 hover:bg-[#203b2a] hover:text-[#f7f1e8]"
+                  >
+                    Our Process
+                  </Link>
+                </motion.div>
 
-          <motion.p
-            className="text-sm md:text-base max-w-lg font-secondary leading-7"
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
-            animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.35 }}
-          >
-            One leaf. One moment. One of a kind. Discover naturally dyed
-            pieces that bring the quiet beauty of the outdoors into your
-            everyday.
-          </motion.p>
+                {/* BRAND VALUES */}
+                <motion.div
+                  className="flex items-stretch gap-5 sm:gap-7 pt-5"
+                  initial={shouldReduceMotion ? false : { opacity: 0 }}
+                  animate={shouldReduceMotion ? {} : { opacity: 1 }}
+                  transition={{ duration: 0.8, delay: 0.65 }}
+                >
+                  <div className="flex flex-col items-center gap-2 text-center">
+                    <span className="text-3xl">♧</span>
+                    <p className="text-[11px] sm:text-xs leading-4">
+                      Natural
+                      <br />
+                      Materials
+                    </p>
+                  </div>
 
-          <motion.div
-            className="flex flex-wrap items-center gap-5"
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
-            animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.5 }}
-          >
-            <Link
-              to="/products"
-              className="bg-secondary text-primary py-3 px-5 rounded-md hover:opacity-90 hover:-translate-y-1 transition duration-300"
-            >
-              Explore the collection
-              <span className="ml-3">↗</span>
-            </Link>
+                  <div className="w-px bg-[#c9c6b7]" />
 
-            <Link
-              to="/story"
-              className="text-secondary underline underline-offset-4 text-sm hover:opacity-70 transition"
-            >
-              Meet our craft
-            </Link>
-          </motion.div>
+                  <div className="flex flex-col items-center gap-2 text-center">
+                    <span className="text-3xl">♡</span>
+                    <p className="text-[11px] sm:text-xs leading-4">
+                      Handmade
+                      <br />
+                      with Care
+                    </p>
+                  </div>
 
-          <motion.div
-            className="flex items-center gap-3 mt-4"
-            initial={shouldReduceMotion ? false : { opacity: 0 }}
-            animate={shouldReduceMotion ? {} : { opacity: 1 }}
-            transition={{ duration: 0.8, delay: 0.65 }}
-          >
-            <img
-              src="./src/assets/icons/flower.svg"
-              alt="Flower"
-              className="h-8 w-8"
-            />
+                  <div className="w-px bg-[#c9c6b7]" />
 
-            <p className="text-xs md:text-sm font-secondary">
-              Small batches. Natural fibers. Never two alike.
-            </p>
-          </motion.div>
-        </motion.div>
-
-      </div>
-    </div>
-
-  </div>
-
-  {/* BRAND VALUES */}
-  {/* Pertahankan kode BRAND VALUES kamu yang sebelumnya di sini */}
-
-</section>
+                  <div className="flex flex-col items-center gap-2 text-center">
+                    <span className="text-3xl">♻</span>
+                    <p className="text-[11px] sm:text-xs leading-4">
+                      Eco-Friendly
+                      <br />
+                      Process
+                    </p>
+                  </div>
+                </motion.div>
+              </motion.div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* FEATURED PRODUCTS */}
       <section className="bg-primary py-20">
         <div className="container mx-auto px-4 lg:px-8">
-
           <Reveal>
             <div className="flex flex-col gap-6">
               <p className="text-[11px] text-secondary font-secondary">
@@ -243,7 +249,6 @@ export default function Home() {
               </p>
 
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-
                 <h2 className="text-4xl md:text-5xl xl:text-6xl font-medium text-secondary font-primary max-w-3xl">
                   Everyday things, extraordinary by nature.
                 </h2>
@@ -259,19 +264,14 @@ export default function Home() {
                     className="w-4"
                   />
                 </Link>
-
               </div>
             </div>
           </Reveal>
 
           {/* PRODUCT GRID */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-8">
-
             {products.map((product, index) => (
-              <Reveal
-                key={product.id}
-                delay={index * 0.12}
-              >
+              <Reveal key={product.id} delay={index * 0.12}>
                 <Link
                   to={`/products/${product.id}`}
                   className="group flex flex-col"
@@ -300,7 +300,6 @@ export default function Home() {
                 </Link>
               </Reveal>
             ))}
-
           </div>
         </div>
       </section>
@@ -308,13 +307,8 @@ export default function Home() {
       {/* SUPPORT / HOME & LIVING */}
       <section className="bg-support py-16 lg:py-0">
         <div className="container mx-auto px-4 lg:px-8">
-
           <div className="grid grid-cols-1 lg:grid-cols-2 items-center gap-10 lg:gap-16">
-
-            <Reveal
-              direction="right"
-              className="order-2 lg:order-1"
-            >
+            <Reveal direction="right" className="order-2 lg:order-1">
               <div>
                 <img
                   src="./src/assets/support.png"
@@ -324,12 +318,8 @@ export default function Home() {
               </div>
             </Reveal>
 
-            <Reveal
-              direction="left"
-              className="order-1 lg:order-2"
-            >
+            <Reveal direction="left" className="order-1 lg:order-2">
               <div className="flex flex-col gap-6 text-secondary">
-
                 <p className="text-[11px] md:text-[13px]">
                   A SOFTER KIND OF EVERYDAY
                 </p>
@@ -354,10 +344,8 @@ export default function Home() {
                     className="w-4"
                   />
                 </Link>
-
               </div>
             </Reveal>
-
           </div>
         </div>
       </section>
@@ -365,9 +353,7 @@ export default function Home() {
       {/* PROCESS SECTION */}
       <section className="bg-primary py-20">
         <div className="container mx-auto px-4 lg:px-8">
-
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-12 mb-10">
-
             <Reveal>
               <div className="flex flex-col gap-4">
                 <p className="text-xs text-secondary font-secondary">
@@ -401,7 +387,6 @@ export default function Home() {
                 </Link>
               </div>
             </Reveal>
-
           </div>
 
           {/* PROCESS IMAGE */}
@@ -417,7 +402,6 @@ export default function Home() {
 
           {/* PROCESS STEPS */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-10">
-
             {[
               {
                 number: "01",
@@ -438,10 +422,7 @@ export default function Home() {
                   "Bundled, steamed and slowly revealed. A print that can never be repeated.",
               },
             ].map((step, index) => (
-              <Reveal
-                key={step.number}
-                delay={index * 0.15}
-              >
+              <Reveal key={step.number} delay={index * 0.15}>
                 <div className="flex gap-5">
                   <p className="text-[#A8694C] font-primary text-3xl md:text-4xl">
                     {step.number}
@@ -459,7 +440,6 @@ export default function Home() {
                 </div>
               </Reveal>
             ))}
-
           </div>
         </div>
       </section>
@@ -467,29 +447,25 @@ export default function Home() {
       {/* OUR STORY */}
       <section className="bg-background py-16 lg:py-0">
         <div className="container mx-auto px-4 lg:px-8">
-
           <div className="grid grid-cols-1 lg:grid-cols-2 items-center gap-10 lg:gap-16">
-
             <Reveal direction="right">
               <div className="flex flex-col gap-6 text-secondary">
-
-                <p className="text-[11px] md:text-[13px]">
-                  ROOTED IN CARE
-                </p>
+                <p className="text-[11px] md:text-[13px]">ROOTED IN CARE</p>
 
                 <h2 className="text-4xl md:text-5xl lg:text-6xl font-primary">
                   Made by hands. Guided by nature.
                 </h2>
 
                 <p className="text-sm md:text-base leading-7">
-                  We’re a small botanical studio in Tangerang, Indonesia, finding
-                  beauty in what grows around us. What began with a handful of
-                  leaves is now a practice of making less, more meaningfully.
+                  We’re a small botanical studio in Tangerang, Indonesia,
+                  finding beauty in what grows around us. What began with a
+                  handful of leaves is now a practice of making less, more
+                  meaningfully.
                 </p>
 
                 <p className="text-sm md:text-base leading-7">
-                  Every piece supports local craft, celebrates natural materials,
-                  and carries a little of our story into yours.
+                  Every piece supports local craft, celebrates natural
+                  materials, and carries a little of our story into yours.
                 </p>
 
                 <Link
@@ -503,7 +479,6 @@ export default function Home() {
                     className="w-4"
                   />
                 </Link>
-
               </div>
             </Reveal>
 
@@ -516,7 +491,6 @@ export default function Home() {
                 />
               </div>
             </Reveal>
-
           </div>
         </div>
       </section>
@@ -524,10 +498,8 @@ export default function Home() {
       {/* TESTIMONIAL */}
       <section className="bg-primary py-20">
         <div className="container mx-auto px-4 lg:px-8">
-
           <Reveal>
             <div className="max-w-4xl mx-auto flex flex-col items-center text-center gap-6">
-
               <p className="text-[11px] text-secondary">
                 A LITTLE LOVE, NATURALLY
               </p>
@@ -539,8 +511,8 @@ export default function Home() {
               />
 
               <h2 className="text-2xl md:text-3xl lg:text-4xl font-primary text-secondary leading-relaxed">
-                “It feels like wearing a small piece of the forest. The detail in
-                every leaf is even more beautiful in person.”
+                “It feels like wearing a small piece of the forest. The detail
+                in every leaf is even more beautiful in person.”
               </h2>
 
               <p className="text-xs text-secondary">
@@ -550,26 +522,21 @@ export default function Home() {
               <p className="text-xs text-secondary/70">
                 4.9 / 5 from 128 thoughtful reviews
               </p>
-
             </div>
           </Reveal>
-
         </div>
       </section>
 
       {/* JOURNAL */}
       <section className="bg-primary py-20">
         <div className="container mx-auto px-4 lg:px-8">
-
           <Reveal>
             <div className="flex flex-col gap-6">
-
               <p className="text-[11px] text-secondary font-secondary">
                 THE ECOPRINT JOURNAL
               </p>
 
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-
                 <h2 className="text-4xl md:text-5xl xl:text-6xl font-medium text-secondary font-primary">
                   Notes from a slower life.
                 </h2>
@@ -585,23 +552,15 @@ export default function Home() {
                     className="w-4"
                   />
                 </Link>
-
               </div>
             </div>
           </Reveal>
 
           {/* JOURNAL GRID */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
-
             {journal.map((item, index) => (
-              <Reveal
-                key={item.id}
-                delay={index * 0.15}
-              >
-                <Link
-                  to="/journal"
-                  className="group flex flex-col"
-                >
+              <Reveal key={item.id} delay={index * 0.15}>
+                <Link to="/journal" className="group flex flex-col">
                   <div className="overflow-hidden">
                     <img
                       src={item.image}
@@ -628,7 +587,6 @@ export default function Home() {
                 </Link>
               </Reveal>
             ))}
-
           </div>
         </div>
       </section>
@@ -636,12 +594,9 @@ export default function Home() {
       {/* NEWSLETTER */}
       <section className="bg-support py-16">
         <div className="container mx-auto px-4 lg:px-8">
-
           <div className="grid grid-cols-1 md:grid-cols-2 gap-10 lg:gap-16">
-
             <Reveal direction="right">
               <div className="flex flex-col gap-5">
-
                 <p className="text-[11px] md:text-[13px] text-secondary">
                   GOOD THINGS GROW SLOWLY
                 </p>
@@ -654,13 +609,11 @@ export default function Home() {
                   New collections, studio stories and thoughtful things. Not too
                   often.
                 </p>
-
               </div>
             </Reveal>
 
             <Reveal direction="left" delay={0.15}>
               <div className="flex flex-col justify-center gap-5">
-
                 <label
                   htmlFor="newsletter-email"
                   className="text-sm text-secondary"
@@ -692,10 +645,8 @@ export default function Home() {
                   By subscribing, you agree to our privacy policy. Unsubscribe
                   anytime.
                 </p>
-
               </div>
             </Reveal>
-
           </div>
         </div>
       </section>
