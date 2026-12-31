@@ -130,7 +130,7 @@ export default function Home() {
           <HeroAtmosphere />
 
           {/* TEXT READABILITY */}
-          <div className="absolute inset-0 z-[1] pointer-events-none bg-gradient-to-r from-[#f7f1e8]/55 via-[#f7f1e8]/25 to-transparent" />
+          <div className="absolute inset-0 z-1 pointer-events-none" />
 
           {/* HERO CONTENT */}
           <div className="relative z-10 container mx-auto px-6 lg:px-8">
