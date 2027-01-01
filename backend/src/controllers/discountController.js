@@ -1,4 +1,3 @@
-
 const pool = require("../config/database");
 
 // ==========================================
@@ -543,12 +542,61 @@ const validateDiscount = async (req, res) => {
   }
 };
 
+
+// ==========================================
+// GET ACTIVE DISCOUNTS (PUBLIC TOPBAR)
+// ==========================================
+
+const getActiveDiscounts = async (req, res) => {
+  try {
+    const result = await pool.query(
+      `
+      SELECT
+        id,
+        code,
+        description,
+        discount_type,
+        discount_value,
+        min_purchase,
+        max_discount,
+        starts_at,
+        expires_at
+      FROM discounts
+      WHERE
+        is_active = TRUE
+        AND starts_at <= NOW()
+        AND (expires_at IS NULL OR expires_at > NOW())
+        AND (
+          usage_limit IS NULL
+          OR COALESCE(usage_count, 0) < usage_limit
+        )
+      ORDER BY created_at DESC
+      `
+    );
+
+    return res.status(200).json({
+      success: true,
+      total: result.rows.length,
+      discounts: result.rows,
+    });
+  } catch (error) {
+    console.error("Get active discounts error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve active discounts.",
+    });
+  }
+};
+
+
 // ==========================================
 // EXPORT CONTROLLERS
 // ==========================================
 
 module.exports = {
   getAllDiscounts,
+  getActiveDiscounts,
   createDiscount,
   updateDiscount,
   deleteDiscount,

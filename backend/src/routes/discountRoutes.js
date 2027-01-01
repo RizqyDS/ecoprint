@@ -3,6 +3,7 @@ const router = express.Router();
 
 const {
   getAllDiscounts,
+  getActiveDiscounts,
   createDiscount,
   updateDiscount,
   deleteDiscount,
@@ -16,15 +17,14 @@ const {
 } = require("../middleware/authMiddleware");
 
 // ==========================================
-// PUBLIC ROUTE
-// Bisa digunakan customer tanpa autentikasi
+// PUBLIC ROUTES
 // ==========================================
 
 router.post("/validate", validateDiscount);
+router.get("/active", getActiveDiscounts);
 
 // ==========================================
 // ADMIN ROUTES
-// Hanya owner dan admin
 // ==========================================
 
 router.use(authenticateToken);
