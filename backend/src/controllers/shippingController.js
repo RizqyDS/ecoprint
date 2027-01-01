@@ -1,4 +1,3 @@
-
 const db = require("../config/database");
 
 // ==========================================
@@ -18,13 +17,7 @@ const validStatuses = [
 const isValidId = (id) => /^\d+$/.test(String(id));
 
 const getShippingStatus = (status) => {
-  if (
-    ["ready_to_ship", "shipped", "in_transit", "delivered"].includes(status)
-  ) {
-    return "confirmed";
-  }
-
-  return "pending";
+  return validStatuses.includes(status) ? status : "pending";
 };
 
 const normalizeText = (value) => {
@@ -77,7 +70,6 @@ const getAllShipments = async (req, res) => {
 
     const currentPage = Math.max(parseInt(page, 10) || 1, 1);
     const pageSize = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
-
     const offset = (currentPage - 1) * pageSize;
 
     const conditions = [];
@@ -152,7 +144,7 @@ const getAllShipments = async (req, res) => {
       [...values, pageSize, offset],
     );
 
-    res.json({
+    return res.json({
       success: true,
       shipments: shipmentsResult.rows,
       pagination: {
@@ -165,7 +157,7 @@ const getAllShipments = async (req, res) => {
   } catch (error) {
     console.error("Get all shipments error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Failed to retrieve shipments.",
     });
@@ -225,14 +217,14 @@ const getShipmentById = async (req, res) => {
       });
     }
 
-    res.json({
+    return res.json({
       success: true,
       shipment: result.rows[0],
     });
   } catch (error) {
     console.error("Get shipment detail error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Failed to retrieve shipment.",
     });
@@ -369,7 +361,8 @@ const createShipment = async (req, res) => {
       ],
     );
 
-    // Save initial shipment history.
+    const shipment = shipmentResult.rows[0];
+
     await client.query(
       `
         INSERT INTO shipment_status_history (
@@ -380,27 +373,35 @@ const createShipment = async (req, res) => {
         )
         VALUES ($1, 'pending', $2, $3)
       `,
-      [
-        shipmentResult.rows[0].id,
-        "Shipment created.",
-        req.user.id,
-      ],
+      [shipment.id, "Shipment created.", req.user.id],
+    );
+
+    // Synchronize initial order shipping status.
+    await client.query(
+      `
+        UPDATE orders
+        SET
+          shipping_status = 'pending',
+          updated_at = NOW()
+        WHERE id = $1
+      `,
+      [order_id],
     );
 
     await client.query("COMMIT");
     transactionStarted = false;
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: "Shipment created successfully.",
-      shipment: shipmentResult.rows[0],
+      shipment,
     });
   } catch (error) {
     await rollbackSafely(client, transactionStarted);
 
     console.error("Create shipment error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Failed to create shipment.",
     });
@@ -492,7 +493,7 @@ const updateShipment = async (req, res) => {
     await client.query("COMMIT");
     transactionStarted = false;
 
-    res.json({
+    return res.json({
       success: true,
       message: "Shipment updated successfully.",
       shipment: result.rows[0],
@@ -502,7 +503,7 @@ const updateShipment = async (req, res) => {
 
     console.error("Update shipment error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Failed to update shipment.",
     });
@@ -619,7 +620,7 @@ const updateShipmentStatus = async (req, res) => {
       [status, id],
     );
 
-    // Save shipment status history only when status changes.
+    // Save history only when the status changes.
     if (statusChanged) {
       await client.query(
         `
@@ -640,12 +641,17 @@ const updateShipmentStatus = async (req, res) => {
       );
     }
 
-    // Synchronize legacy order shipping status.
+    // Synchronize order shipping status.
     await client.query(
       `
-        UPDATE orders
-        SET shipping_status = $1
-        WHERE id = $2
+        UPDATE orders o
+          SET
+          order_status = 'completed',
+          updated_at = NOW()
+        FROM shipments s
+        WHERE s.order_id = o.id
+          AND s.status = 'delivered'
+          AND o.order_status = 'shipped';
       `,
       [getShippingStatus(status), shipment.order_id],
     );
@@ -710,7 +716,7 @@ const updateShipmentStatus = async (req, res) => {
 
     console.error("Update shipment status error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Failed to update shipment status.",
     });
@@ -782,7 +788,7 @@ const getMyShipment = async (req, res) => {
   } catch (error) {
     console.error("Get customer shipment error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Failed to retrieve shipment.",
     });

@@ -119,7 +119,7 @@ export default function Home() {
 
       {/* HERO SECTION */}
       <section className="bg-[#f7f1e8] text-[#203b2a]">
-        <div className="relative isolate min-h-[720px] lg:min-h-[860px] overflow-hidden">
+        <div className="relative isolate min-h-180 lg:min-h-215 overflow-hidden">
           {/* PHOTOREALISTIC BACKGROUND */}
           <img
             src={heroImage}
@@ -134,9 +134,9 @@ export default function Home() {
 
           {/* HERO CONTENT */}
           <div className="relative z-10 container mx-auto px-6 lg:px-8">
-            <div className="min-h-[720px] lg:min-h-[760px] flex items-center">
+            <div className="min-h-180 lg:min-h-190 flex items-center">
               <motion.div
-                className="flex flex-col gap-6 max-w-[620px] py-20 lg:py-0"
+                className="flex flex-col gap-6 max-w-155 py-20 lg:py-0"
                 initial={shouldReduceMotion ? false : { opacity: 0, y: 30 }}
                 animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
                 transition={{ duration: 0.9, ease: "easeOut" }}

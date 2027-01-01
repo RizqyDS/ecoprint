@@ -20,12 +20,29 @@ const shippingRoutes = require("./routes/shippingRoutes");
 
 const app = express();
 
+// CORS configuration
+const allowedOrigins = [
+  "http://localhost:5173",
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
 app.use(
   cors({
-    origin: "http://localhost:5173",
-  }),
+    origin: (origin, callback) => {
+      // Allow requests without origin (Midtrans webhook, Postman, etc.)
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      console.log("Blocked by CORS:", origin);
+
+      return callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true,
+  })
 );
 
+// Middleware
 app.use(express.json());
 
 app.use("/api/admin", adminRoutes);

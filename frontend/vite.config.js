@@ -1,13 +1,12 @@
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
-import tailwindcss from '@tailwindcss/vite'
-
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import tailwindcss from "@tailwindcss/vite";
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    host: true,
-    allowedHosts: ["2252-140-213-190-197.ngrok-free.app"],
+    host: "0.0.0.0",
+    allowedHosts: ["d0fd-157-85-213-70.ngrok-free.app"],
   },
-})
+});
