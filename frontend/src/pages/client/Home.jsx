@@ -1,23 +1,65 @@
-import Footer from "../../components/client/Footer";
-import Navbar from "../../components/client/Navbar";
-import Topbar from "../../components/client/Topbar";
 
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  FiArrowRight,
+  FiArrowUpRight,
+  FiSun,
+  FiPackage,
+  FiHeart,
+} from "react-icons/fi";
 import { motion, useReducedMotion } from "motion/react";
+
+import Topbar from "../../components/client/Topbar";
+import Navbar from "../../components/client/Navbar";
+import Footer from "../../components/client/Footer";
 
 import heroImage from "../../assets/hero/arkaz-hero-bg.png";
 
-import HeroAtmosphere from "../../components/client/hero/HeroAtmosphere";
+const API_URL = "http://localhost:5001/api";
 
-// Reusable scroll reveal animation
-function Reveal({ children, className = "", delay = 0, direction = "up" }) {
+const formatPrice = (price) =>
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(Number(price || 0));
+
+const getProductImage = (product) => {
+  let gallery = product?.image_gallery;
+
+  if (typeof gallery === "string") {
+    try {
+      gallery = JSON.parse(gallery);
+    } catch {
+      gallery = [];
+    }
+  }
+
+  if (Array.isArray(gallery) && gallery.length > 0) {
+    const firstImage = gallery[0];
+
+    if (typeof firstImage === "string") return firstImage;
+    if (firstImage?.url) return firstImage.url;
+  }
+
+  return product?.image_url || "";
+};
+
+// Reusable reveal animation
+function Reveal({
+  children,
+  className = "",
+  delay = 0,
+  direction = "up",
+}) {
   const shouldReduceMotion = useReducedMotion();
 
   const directions = {
-    up: { x: 0, y: 35 },
-    down: { x: 0, y: -35 },
-    left: { x: 35, y: 0 },
-    right: { x: -35, y: 0 },
+    up: { y: 35, x: 0 },
+    down: { y: -35, x: 0 },
+    left: { x: -35, y: 0 },
+    right: { x: 35, y: 0 },
   };
 
   return (
@@ -40,12 +82,9 @@ function Reveal({ children, className = "", delay = 0, direction = "up" }) {
               y: 0,
             }
       }
-      viewport={{
-        once: true,
-        amount: 0.2,
-      }}
+      viewport={{ once: true, amount: 0.15 }}
       transition={{
-        duration: 0.8,
+        duration: 0.7,
         delay,
         ease: [0.22, 1, 0.36, 1],
       }}
@@ -55,601 +94,674 @@ function Reveal({ children, className = "", delay = 0, direction = "up" }) {
   );
 }
 
-// Product data
-const products = [
-  {
-    id: 1,
-    image: "./src/assets/products/product-1.png",
-    name: "Eucalyptus Silk Scarf",
-    description: "Silk · Eucalyptus / rust",
-    price: 68,
-  },
-  {
-    id: 2,
-    image: "./src/assets/products/product-2.png",
-    name: "Fern Everyday Tote",
-    description: "Organic cotton · Forest green",
-    price: 42,
-  },
-  {
-    id: 3,
-    image: "./src/assets/products/product-3.png",
-    name: "Botanical Table Runner",
-    description: "Linen · Earth / olive",
-    price: 54,
-  },
-  {
-    id: 4,
-    image: "./src/assets/products/product-4.png",
-    name: "Leaf Impression Journal",
-    description: "Handmade paper · Terracotta",
-    price: 24,
-  },
-];
+function ProductCard({ product, index }) {
+  const shouldReduceMotion = useReducedMotion();
+  const image = getProductImage(product);
 
-// Journal data
-const journal = [
-  {
-    id: 1,
-    image: "./src/assets/journal/journal-1.png",
-    name: "The leaves that tell our story",
-    description: "IN THE STUDIO · 6 MIN READ",
-  },
-  {
-    id: 2,
-    image: "./src/assets/journal/journal-2.png",
-    name: "Caring for your botanical pieces",
-    description: "CARE & KEEPING · 4 MIN READ",
-  },
-  {
-    id: 3,
-    image: "./src/assets/journal/journal-3.png",
-    name: "A table inspired by the seasons",
-    description: "SLOW LIVING · 5 MIN READ",
-  },
-];
+  return (
+    <motion.article
+      initial={
+        shouldReduceMotion
+          ? false
+          : {
+              opacity: 0,
+              y: 25,
+            }
+      }
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{
+        duration: 0.55,
+        delay: shouldReduceMotion ? 0 : index * 0.08,
+      }}
+      className="group"
+    >
+      <Link
+        to={`/products/${product.id}`}
+        className="block"
+      >
+        <div className="relative overflow-hidden rounded-2xl bg-[#ebe7dc]">
+          {image ? (
+            <motion.img
+              src={image}
+              alt={product.name}
+              loading="lazy"
+              className="aspect-[4/5] w-full object-cover"
+              whileHover={
+                shouldReduceMotion ? {} : { scale: 1.05 }
+              }
+              transition={{ duration: 0.7, ease: "easeOut" }}
+            />
+          ) : (
+            <div className="aspect-[4/5] flex items-center justify-center text-sm text-gray-500">
+              No image available
+            </div>
+          )}
+
+          <div className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white text-secondary shadow-sm transition-all duration-300 group-hover:bg-secondary group-hover:text-white">
+            <FiArrowUpRight size={19} />
+          </div>
+        </div>
+
+        <div className="mt-4 flex items-start justify-between gap-3">
+          <div>
+            <h3 className="font-medium text-secondary transition-colors duration-300 group-hover:text-[#75816a]">
+              {product.name}
+            </h3>
+
+            <p className="mt-1 text-sm text-[#858779]">
+              {product.material
+                ? product.material.replaceAll("-", " ")
+                : "Handcrafted ecoprint"}
+            </p>
+          </div>
+
+          <p className="shrink-0 text-sm font-medium text-secondary">
+            {formatPrice(product.price)}
+          </p>
+        </div>
+      </Link>
+    </motion.article>
+  );
+}
 
 export default function Home() {
   const shouldReduceMotion = useReducedMotion();
+
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState("");
+
+  // Fetch products from database
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchProducts = async () => {
+      try {
+        const response = await fetch(`${API_URL}/products`, {
+          signal: controller.signal,
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(
+            result.message || "Unable to load products.",
+          );
+        }
+
+        setProducts(
+          Array.isArray(result.products) ? result.products : [],
+        );
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Home products error:", error);
+          setFetchError(error.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchProducts();
+
+    return () => controller.abort();
+  }, []);
+
+  const featuredProducts = useMemo(
+    () => products.slice(0, 4),
+    [products],
+  );
+
+  const categories = useMemo(() => {
+    const categoryList = [
+      {
+        id: "wear",
+        title: "Wear",
+        description: "Botanical prints for everyday expression.",
+      },
+      {
+        id: "home",
+        title: "Home",
+        description: "Natural details for thoughtful living.",
+      },
+      {
+        id: "gift",
+        title: "Gift",
+        description: "Meaningful pieces to give and cherish.",
+      },
+    ];
+
+    return categoryList.map((category) => {
+      const categoryProduct = products.find(
+        (product) => product.category === category.id,
+      );
+
+      return {
+        ...category,
+        image: categoryProduct
+          ? getProductImage(categoryProduct)
+          : "",
+      };
+    });
+  }, [products]);
 
   return (
     <>
       <Topbar />
       <Navbar />
 
-      {/* HERO SECTION */}
-      <section className="bg-[#f7f1e8] text-[#203b2a]">
-        <div className="relative isolate min-h-180 lg:min-h-215 overflow-hidden">
-          {/* PHOTOREALISTIC BACKGROUND */}
-          <img
-            src={heroImage}
-            alt="Arkaz Studio botanical ecoprint collection"
-            className="absolute inset-0 w-full h-full object-cover object-[center_40%]"
-          />
+      <main className="overflow-hidden bg-primary">
 
-          <HeroAtmosphere />
+        {/* ==========================================
+            HERO SECTION
+        ========================================== */}
+        <section className="relative min-h-[650px] lg:min-h-[760px] flex items-center bg-[#e9e6da]">
+          <div className="absolute inset-0">
+            <img
+              src={heroImage}
+              alt="Arkaz Studio botanical collection"
+              className="h-full w-full object-cover"
+            />
 
-          {/* TEXT READABILITY */}
-          <div className="absolute inset-0 z-1 pointer-events-none" />
-
-          {/* HERO CONTENT */}
-          <div className="relative z-10 container mx-auto px-6 lg:px-8">
-            <div className="min-h-180 lg:min-h-190 flex items-center">
-              <motion.div
-                className="flex flex-col gap-6 max-w-155 py-20 lg:py-0"
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 30 }}
-                animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
-                transition={{ duration: 0.9, ease: "easeOut" }}
-              >
-                {/* EYEBROW */}
-                <div className="flex items-center gap-4">
-                  <p className="text-xs md:text-sm font-secondary font-semibold tracking-[0.22em] text-[#77815e]">
-                    HANDMADE ECOPRINT
-                  </p>
-                  <span className="w-12 h-px bg-[#77815e]" />
-                </div>
-
-                {/* HEADLINE */}
-                <motion.h1
-                  className="font-primary text-[52px] sm:text-6xl lg:text-[76px] leading-[0.98] tracking-[0.015em] text-[#203b2a]"
-                  initial={shouldReduceMotion ? false : { opacity: 0, y: 25 }}
-                  animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
-                  transition={{ duration: 0.8, delay: 0.2 }}
-                >
-                  Nature’s Imprint in
-                  <br />
-                  Every Piece
-                </motion.h1>
-
-                {/* DESCRIPTION */}
-                <motion.p
-                  className="max-w-[580px] text-secondary text-sm md:text-lg leading-7 font-secondary"
-                  initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
-                  animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
-                  transition={{ duration: 0.8, delay: 0.35 }}
-                >
-                  Unique, eco-friendly products made with natural plant prints,
-                  celebrating the beauty of nature in everyday life.
-                </motion.p>
-
-                {/* BUTTONS */}
-                <motion.div
-                  className="flex flex-wrap items-center gap-4 pt-1"
-                  initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
-                  animate={shouldReduceMotion ? {} : { opacity: 1, y: 0 }}
-                  transition={{ duration: 0.8, delay: 0.5 }}
-                >
-                  <Link
-                    to="/products"
-                    className="inline-flex items-center gap-4 rounded-md bg-[#203b2a] px-7 py-4 text-sm md:text-base text-[#f7f1e8] transition duration-300 hover:bg-[#34543b] hover:-translate-y-1"
-                  >
-                    Shop Now
-                    <span className="text-lg">→</span>
-                  </Link>
-
-                  <Link
-                    to="/process"
-                    className="inline-flex items-center justify-center rounded-md border border-[#203b2a] px-7 py-4 text-sm md:text-base text-[#203b2a] transition duration-300 hover:bg-[#203b2a] hover:text-[#f7f1e8]"
-                  >
-                    Our Process
-                  </Link>
-                </motion.div>
-
-                {/* BRAND VALUES */}
-                <motion.div
-                  className="flex items-stretch gap-5 sm:gap-7 pt-5"
-                  initial={shouldReduceMotion ? false : { opacity: 0 }}
-                  animate={shouldReduceMotion ? {} : { opacity: 1 }}
-                  transition={{ duration: 0.8, delay: 0.65 }}
-                >
-                  <div className="flex flex-col items-center gap-2 text-center">
-                    <span className="text-3xl">♧</span>
-                    <p className="text-[11px] sm:text-xs leading-4">
-                      Natural
-                      <br />
-                      Materials
-                    </p>
-                  </div>
-
-                  <div className="w-px bg-[#c9c6b7]" />
-
-                  <div className="flex flex-col items-center gap-2 text-center">
-                    <span className="text-3xl">♡</span>
-                    <p className="text-[11px] sm:text-xs leading-4">
-                      Handmade
-                      <br />
-                      with Care
-                    </p>
-                  </div>
-
-                  <div className="w-px bg-[#c9c6b7]" />
-
-                  <div className="flex flex-col items-center gap-2 text-center">
-                    <span className="text-3xl">♻</span>
-                    <p className="text-[11px] sm:text-xs leading-4">
-                      Eco-Friendly
-                      <br />
-                      Process
-                    </p>
-                  </div>
-                </motion.div>
-              </motion.div>
-            </div>
+            <div className="absolute inset-0 bg-gradient-to-r from-[#172b20]/75 via-[#172b20]/35 to-transparent" />
           </div>
-        </div>
-      </section>
 
-      {/* FEATURED PRODUCTS */}
-      <section className="bg-primary py-20">
-        <div className="container mx-auto px-4 lg:px-8">
-          <Reveal>
-            <div className="flex flex-col gap-6">
-              <p className="text-[11px] text-secondary font-secondary">
-                THE PIECES YOU COME BACK TO
+          <div className="container relative z-10 mx-auto px-5 py-24 lg:px-8">
+            <motion.div
+              className="max-w-2xl text-white"
+              initial={
+                shouldReduceMotion
+                  ? false
+                  : { opacity: 0, y: 35 }
+              }
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 1,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+            >
+              <p className="mb-6 flex items-center gap-3 text-xs uppercase tracking-[0.3em] text-white/80">
+                <span className="h-px w-10 bg-white/70" />
+                Arkaz Studio · Botanical Living
               </p>
 
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <h2 className="text-4xl md:text-5xl xl:text-6xl font-medium text-secondary font-primary max-w-3xl">
-                  Everyday things, extraordinary by nature.
-                </h2>
+              <h1 className="font-primary text-5xl leading-[1.12] md:text-6xl lg:text-7xl">
+                Nature's imprint
+                <br />
+                in every piece.
+              </h1>
 
+              <p className="mt-7 max-w-lg text-sm leading-7 text-white/85 md:text-base">
+                Discover thoughtfully handcrafted botanical
+                pieces, where the beauty of nature becomes part
+                of your everyday life.
+              </p>
+
+              <div className="mt-10 flex flex-wrap items-center gap-4">
                 <Link
                   to="/products"
-                  className="flex items-center justify-center gap-4 bg-transparent border border-secondary text-secondary py-3 px-4 rounded-md hover:bg-secondary hover:text-primary transition text-sm whitespace-nowrap"
+                  className="inline-flex items-center gap-3 rounded-full bg-white px-7 py-4 text-sm font-medium text-secondary transition-all duration-300 hover:bg-[#dfe3d5] hover:gap-5"
                 >
-                  Shop all pieces
-                  <img
-                    src="./src/assets/icons/arrow.svg"
-                    alt=""
-                    className="w-4"
-                  />
+                  Shop Collection
+                  <FiArrowRight size={17} />
                 </Link>
-              </div>
-            </div>
-          </Reveal>
-
-          {/* PRODUCT GRID */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-8">
-            {products.map((product, index) => (
-              <Reveal key={product.id} delay={index * 0.12}>
-                <Link
-                  to={`/products/${product.id}`}
-                  className="group flex flex-col"
-                >
-                  <div className="overflow-hidden">
-                    <img
-                      src={product.image}
-                      alt={product.name}
-                      className="w-full aspect-4/5 object-cover group-hover:scale-105 transition duration-700"
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3 mt-4">
-                    <h3 className="text-lg md:text-xl font-medium text-secondary font-primary">
-                      {product.name}
-                    </h3>
-
-                    <p className="text-sm text-secondary whitespace-nowrap">
-                      $ {product.price}
-                    </p>
-                  </div>
-
-                  <p className="text-xs text-secondary/70 mt-2">
-                    {product.description}
-                  </p>
-                </Link>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* SUPPORT / HOME & LIVING */}
-      <section className="bg-support py-16 lg:py-0">
-        <div className="container mx-auto px-4 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 items-center gap-10 lg:gap-16">
-            <Reveal direction="right" className="order-2 lg:order-1">
-              <div>
-                <img
-                  src="./src/assets/support.png"
-                  alt="Botanical table runner"
-                  className="w-full h-87.5 md:h-120 lg:h-130 object-cover"
-                />
-              </div>
-            </Reveal>
-
-            <Reveal direction="left" className="order-1 lg:order-2">
-              <div className="flex flex-col gap-6 text-secondary">
-                <p className="text-[11px] md:text-[13px]">
-                  A SOFTER KIND OF EVERYDAY
-                </p>
-
-                <h2 className="text-4xl md:text-5xl lg:text-6xl font-primary">
-                  Bring the outside in.
-                </h2>
-
-                <p className="text-sm md:text-base leading-7">
-                  A table set with stories. A corner made your own. Discover
-                  botanical textiles for a home that feels a little more alive.
-                </p>
-
-                <Link
-                  to="/products"
-                  className="mt-2 flex items-center justify-center gap-3 border border-secondary text-secondary w-fit py-3 px-5 rounded-md hover:bg-secondary hover:text-primary transition text-sm"
-                >
-                  Explore home & living
-                  <img
-                    src="./src/assets/icons/arrow.svg"
-                    alt=""
-                    className="w-4"
-                  />
-                </Link>
-              </div>
-            </Reveal>
-          </div>
-        </div>
-      </section>
-
-      {/* PROCESS SECTION */}
-      <section className="bg-primary py-20">
-        <div className="container mx-auto px-4 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-12 mb-10">
-            <Reveal>
-              <div className="flex flex-col gap-4">
-                <p className="text-xs text-secondary font-secondary">
-                  NO INK. NO SHORTCUTS. JUST NATURE.
-                </p>
-
-                <h2 className="text-4xl md:text-5xl font-primary text-secondary">
-                  From leaf to lasting impression.
-                </h2>
-              </div>
-            </Reveal>
-
-            <Reveal delay={0.15}>
-              <div className="flex flex-col justify-end gap-4">
-                <p className="text-sm text-secondary leading-7">
-                  Ecoprinting is a slow conversation between plant and cloth.
-                  Leaves release their own pigments, leaving behind a beautiful
-                  record of the natural world.
-                </p>
 
                 <Link
                   to="/process"
-                  className="flex items-center gap-3 text-secondary text-sm hover:underline w-fit"
+                  className="inline-flex items-center gap-2 border-b border-white/70 pb-2 text-sm text-white transition-all duration-300 hover:border-white"
                 >
-                  Discover the Process
-                  <img
-                    src="./src/assets/icons/arrow.svg"
-                    alt=""
-                    className="w-4"
-                  />
+                  Discover Our Process
+                  <FiArrowUpRight size={16} />
                 </Link>
+              </div>
+            </motion.div>
+          </div>
+
+          <div className="absolute bottom-8 right-8 z-10 hidden text-xs tracking-[0.2em] text-white/70 md:block">
+            HANDMADE WITH NATURE
+          </div>
+        </section>
+
+        {/* ==========================================
+            BRAND BENEFITS
+        ========================================== */}
+        <section className="border-b border-[#deded3] bg-primary">
+          <div className="container mx-auto grid grid-cols-1 gap-7 px-5 py-9 sm:grid-cols-3 lg:px-8">
+            <Reveal>
+              <div className="flex items-center justify-center gap-3 sm:justify-start">
+                <FiSun size={22} className="text-[#71816b]" />
+                <div>
+                  <p className="text-sm font-medium text-secondary">
+                    Inspired by Nature
+                  </p>
+                  <p className="mt-1 text-xs text-[#858779]">
+                    Natural botanical patterns
+                  </p>
+                </div>
+              </div>
+            </Reveal>
+
+            <Reveal delay={0.1}>
+              <div className="flex items-center justify-center gap-3 sm:justify-center">
+                <FiHeart size={22} className="text-[#71816b]" />
+                <div>
+                  <p className="text-sm font-medium text-secondary">
+                    Made with Care
+                  </p>
+                  <p className="mt-1 text-xs text-[#858779]">
+                    Thoughtful handmade details
+                  </p>
+                </div>
+              </div>
+            </Reveal>
+
+            <Reveal delay={0.2}>
+              <div className="flex items-center justify-center gap-3 sm:justify-end">
+                <FiPackage size={22} className="text-[#71816b]" />
+                <div>
+                  <p className="text-sm font-medium text-secondary">
+                    One of a Kind
+                  </p>
+                  <p className="mt-1 text-xs text-[#858779]">
+                    Every print tells a story
+                  </p>
+                </div>
               </div>
             </Reveal>
           </div>
+        </section>
 
-          {/* PROCESS IMAGE */}
-          <Reveal>
-            <div className="overflow-hidden">
-              <img
-                src="./src/assets/process.png"
-                alt="Ecoprinting process"
-                className="w-full h-75 md:h-112.5 object-cover hover:scale-[1.02] transition duration-700"
-              />
-            </div>
-          </Reveal>
-
-          {/* PROCESS STEPS */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-10">
-            {[
-              {
-                number: "01",
-                title: "Gather mindfully",
-                description:
-                  "Locally gathered leaves, chosen for their unique shapes and natural pigments.",
-              },
-              {
-                number: "02",
-                title: "Arrange with care",
-                description:
-                  "Each leaf placed by hand onto thoughtfully sourced natural fibers.",
-              },
-              {
-                number: "03",
-                title: "Let nature work",
-                description:
-                  "Bundled, steamed and slowly revealed. A print that can never be repeated.",
-              },
-            ].map((step, index) => (
-              <Reveal key={step.number} delay={index * 0.15}>
-                <div className="flex gap-5">
-                  <p className="text-[#A8694C] font-primary text-3xl md:text-4xl">
-                    {step.number}
-                  </p>
-
-                  <div className="flex flex-col gap-2">
-                    <h3 className="text-secondary font-primary text-xl md:text-2xl">
-                      {step.title}
-                    </h3>
-
-                    <p className="text-secondary font-secondary text-sm leading-6">
-                      {step.description}
-                    </p>
-                  </div>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* OUR STORY */}
-      <section className="bg-background py-16 lg:py-0">
-        <div className="container mx-auto px-4 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 items-center gap-10 lg:gap-16">
-            <Reveal direction="right">
-              <div className="flex flex-col gap-6 text-secondary">
-                <p className="text-[11px] md:text-[13px]">ROOTED IN CARE</p>
-
-                <h2 className="text-4xl md:text-5xl lg:text-6xl font-primary">
-                  Made by hands. Guided by nature.
-                </h2>
-
-                <p className="text-sm md:text-base leading-7">
-                  We’re a small botanical studio in Tangerang, Indonesia,
-                  finding beauty in what grows around us. What began with a
-                  handful of leaves is now a practice of making less, more
-                  meaningfully.
+        {/* ==========================================
+            SHOP BY CATEGORY
+        ========================================== */}
+        <section className="bg-support py-20 md:py-28">
+          <div className="container mx-auto px-5 lg:px-8">
+            <Reveal className="mb-12 flex flex-col justify-between gap-5 md:flex-row md:items-end">
+              <div>
+                <p className="mb-4 text-xs uppercase tracking-[0.25em] text-[#858779]">
+                  Explore our collection
                 </p>
 
-                <p className="text-sm md:text-base leading-7">
-                  Every piece supports local craft, celebrates natural
-                  materials, and carries a little of our story into yours.
+                <h2 className="font-primary text-4xl text-secondary md:text-5xl">
+                  Find your nature.
+                </h2>
+              </div>
+
+              <Link
+                to="/products"
+                className="inline-flex items-center gap-2 text-sm font-medium text-secondary transition-all hover:gap-4"
+              >
+                View all collections
+                <FiArrowRight size={17} />
+              </Link>
+            </Reveal>
+
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {categories.map((category, index) => (
+                <Reveal key={category.id} delay={index * 0.1}>
+                  <Link
+                    to="/products"
+                    className="group block"
+                  >
+                    <div className="relative overflow-hidden rounded-2xl bg-[#e4e0d5]">
+                      {category.image ? (
+                        <motion.img
+                          src={category.image}
+                          alt={category.title}
+                          loading="lazy"
+                          className="aspect-[4/5] w-full object-cover"
+                          whileHover={
+                            shouldReduceMotion
+                              ? {}
+                              : { scale: 1.05 }
+                          }
+                          transition={{ duration: 0.7 }}
+                        />
+                      ) : (
+                        <div className="aspect-[4/5] w-full bg-gradient-to-br from-[#d9ddcf] to-[#b7c1aa]" />
+                      )}
+
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+
+                      <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between p-6 text-white">
+                        <div>
+                          <h3 className="font-primary text-3xl">
+                            {category.title}
+                          </h3>
+
+                          <p className="mt-2 max-w-[230px] text-xs leading-5 text-white/85">
+                            {category.description}
+                          </p>
+                        </div>
+
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/70 transition-all duration-300 group-hover:bg-white group-hover:text-secondary">
+                          <FiArrowUpRight size={18} />
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ==========================================
+            FEATURED PRODUCTS
+        ========================================== */}
+        <section className="bg-primary py-20 md:py-28">
+          <div className="container mx-auto px-5 lg:px-8">
+            <Reveal className="mb-12 flex flex-col justify-between gap-5 md:flex-row md:items-end">
+              <div>
+                <p className="mb-4 text-xs uppercase tracking-[0.25em] text-[#858779]">
+                  Curated for you
+                </p>
+
+                <h2 className="font-primary text-4xl text-secondary md:text-5xl">
+                  Pieces to fall for.
+                </h2>
+
+                <p className="mt-4 max-w-lg text-sm leading-7 text-[#858779]">
+                  Explore our collection of botanical pieces,
+                  thoughtfully made to bring nature closer to you.
+                </p>
+              </div>
+
+              <Link
+                to="/products"
+                className="inline-flex items-center gap-2 text-sm font-medium text-secondary transition-all hover:gap-4"
+              >
+                Shop all products
+                <FiArrowRight size={17} />
+              </Link>
+            </Reveal>
+
+            {loading ? (
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6">
+                {[1, 2, 3, 4].map((item) => (
+                  <div key={item} className="animate-pulse">
+                    <div className="aspect-[4/5] rounded-2xl bg-[#ebe7dc]" />
+                    <div className="mt-4 h-4 w-3/4 rounded bg-[#ebe7dc]" />
+                    <div className="mt-3 h-3 w-1/2 rounded bg-[#ebe7dc]" />
+                  </div>
+                ))}
+              </div>
+            ) : fetchError ? (
+              <div className="py-16 text-center">
+                <p className="text-sm text-[#858779]">
+                  Products are currently unavailable.
+                </p>
+
+                <Link
+                  to="/products"
+                  className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-secondary underline"
+                >
+                  Visit our shop
+                  <FiArrowRight size={16} />
+                </Link>
+              </div>
+            ) : featuredProducts.length > 0 ? (
+              <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-4 md:gap-6">
+                {featuredProducts.map((product, index) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    index={index}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="py-16 text-center">
+                <p className="text-sm text-[#858779]">
+                  Our collection is being prepared.
+                </p>
+              </div>
+            )}
+
+            <Reveal className="mt-12 text-center">
+              <Link
+                to="/products"
+                className="inline-flex items-center gap-3 rounded-full border border-secondary px-8 py-4 text-sm font-medium text-secondary transition-all duration-300 hover:bg-secondary hover:text-white"
+              >
+                Explore All Products
+                <FiArrowRight size={17} />
+              </Link>
+            </Reveal>
+          </div>
+        </section>
+
+        {/* ==========================================
+            BRAND STORY / PHILOSOPHY
+        ========================================== */}
+        <section className="bg-[#e9e7dc] py-20 md:py-28">
+          <div className="container mx-auto grid grid-cols-1 items-center gap-12 px-5 lg:grid-cols-2 lg:gap-20 lg:px-8">
+            <Reveal direction="left">
+              <div className="relative">
+                <img
+                  src={heroImage}
+                  alt="The natural inspiration behind Arkaz Studio"
+                  loading="lazy"
+                  className="aspect-[5/4] w-full rounded-2xl object-cover"
+                />
+
+                <div className="absolute -bottom-5 -right-3 hidden rounded-2xl bg-primary p-6 shadow-lg md:block lg:-right-6">
+                  <FiSun
+                    size={30}
+                    className="text-[#71816b]"
+                  />
+                  <p className="mt-3 font-primary text-xl text-secondary">
+                    Inspired by nature.
+                  </p>
+                </div>
+              </div>
+            </Reveal>
+
+            <Reveal direction="right">
+              <div className="lg:pl-5">
+                <p className="mb-5 text-xs uppercase tracking-[0.25em] text-[#858779]">
+                  The Arkaz philosophy
+                </p>
+
+                <h2 className="font-primary text-4xl leading-tight text-secondary md:text-5xl">
+                  A little piece of nature, made to be yours.
+                </h2>
+
+                <p className="mt-7 text-sm leading-8 text-[#77796e]">
+                  At Arkaz Studio, we find beauty in the details
+                  that nature leaves behind. Leaves, flowers, and
+                  the quiet character of botanical forms inspire
+                  pieces that feel personal and timeless.
+                </p>
+
+                <p className="mt-4 text-sm leading-8 text-[#77796e]">
+                  We believe that handmade objects should carry
+                  more than beauty. They should tell a story,
+                  celebrate individuality, and bring a little
+                  more meaning to everyday moments.
                 </p>
 
                 <Link
                   to="/story"
-                  className="mt-2 flex items-center justify-center gap-3 border border-secondary text-secondary w-fit py-3 px-5 rounded-md hover:bg-secondary hover:text-primary transition text-sm"
+                  className="mt-9 inline-flex items-center gap-3 border-b border-secondary pb-2 text-sm font-medium text-secondary transition-all hover:gap-5"
                 >
-                  Our story
-                  <img
-                    src="./src/assets/icons/arrow.svg"
-                    alt=""
-                    className="w-4"
-                  />
+                  Discover Our Story
+                  <FiArrowRight size={17} />
                 </Link>
               </div>
             </Reveal>
-
-            <Reveal direction="left">
-              <div>
-                <img
-                  src="./src/assets/story.png"
-                  alt="Ecoprint studio"
-                  className="w-full h-87.5 md:h-120 lg:h-130 object-cover"
-                />
-              </div>
-            </Reveal>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* TESTIMONIAL */}
-      <section className="bg-primary py-20">
-        <div className="container mx-auto px-4 lg:px-8">
-          <Reveal>
-            <div className="max-w-4xl mx-auto flex flex-col items-center text-center gap-6">
-              <p className="text-[11px] text-secondary">
-                A LITTLE LOVE, NATURALLY
+        {/* ==========================================
+            CRAFT / PROCESS
+        ========================================== */}
+        <section className="bg-primary py-20 md:py-28">
+          <div className="container mx-auto px-5 lg:px-8">
+            <Reveal className="mx-auto mb-14 max-w-2xl text-center">
+              <p className="mb-4 text-xs uppercase tracking-[0.25em] text-[#858779]">
+                Behind every print
               </p>
 
-              <img
-                src="./src/assets/icons/rating.svg"
-                alt="Five star rating"
-                className="w-28"
-              />
-
-              <h2 className="text-2xl md:text-3xl lg:text-4xl font-primary text-secondary leading-relaxed">
-                “It feels like wearing a small piece of the forest. The detail
-                in every leaf is even more beautiful in person.”
+              <h2 className="font-primary text-4xl text-secondary md:text-5xl">
+                Made slowly. Made with meaning.
               </h2>
 
-              <p className="text-xs text-secondary">
-                Maya R. · Eucalyptus Silk Scarf · Verified purchase
+              <p className="mt-5 text-sm leading-7 text-[#858779]">
+                Every botanical impression is a collaboration
+                between nature, material, and the hands that
+                bring them together.
               </p>
+            </Reveal>
 
-              <p className="text-xs text-secondary/70">
-                4.9 / 5 from 128 thoughtful reviews
-              </p>
-            </div>
-          </Reveal>
-        </div>
-      </section>
+            <div className="grid grid-cols-1 gap-10 md:grid-cols-3">
+              {[
+                {
+                  number: "01",
+                  title: "Gather",
+                  description:
+                    "Finding inspiration in leaves, flowers, and the natural world around us.",
+                },
+                {
+                  number: "02",
+                  title: "Create",
+                  description:
+                    "Carefully arranging botanical elements to create distinctive natural impressions.",
+                },
+                {
+                  number: "03",
+                  title: "Cherish",
+                  description:
+                    "Turning each unique impression into a piece to enjoy in everyday life.",
+                },
+              ].map((step, index) => (
+                <Reveal key={step.number} delay={index * 0.12}>
+                  <div className="border-t border-[#deded3] pt-6">
+                    <p className="font-primary text-3xl text-[#a1a58f]">
+                      {step.number}
+                    </p>
 
-      {/* JOURNAL */}
-      <section className="bg-primary py-20">
-        <div className="container mx-auto px-4 lg:px-8">
-          <Reveal>
-            <div className="flex flex-col gap-6">
-              <p className="text-[11px] text-secondary font-secondary">
-                THE ECOPRINT JOURNAL
-              </p>
-
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <h2 className="text-4xl md:text-5xl xl:text-6xl font-medium text-secondary font-primary">
-                  Notes from a slower life.
-                </h2>
-
-                <Link
-                  to="/journal"
-                  className="flex items-center justify-center gap-4 bg-transparent border border-secondary text-secondary py-3 px-4 rounded-md hover:bg-secondary hover:text-primary transition text-sm whitespace-nowrap"
-                >
-                  Read the Journal
-                  <img
-                    src="./src/assets/icons/arrow.svg"
-                    alt=""
-                    className="w-4"
-                  />
-                </Link>
-              </div>
-            </div>
-          </Reveal>
-
-          {/* JOURNAL GRID */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
-            {journal.map((item, index) => (
-              <Reveal key={item.id} delay={index * 0.15}>
-                <Link to="/journal" className="group flex flex-col">
-                  <div className="overflow-hidden">
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      className="w-full aspect-4/3 object-cover group-hover:scale-105 transition duration-700"
-                    />
-                  </div>
-
-                  <p className="text-[10px] text-secondary mt-4">
-                    {item.description}
-                  </p>
-
-                  <div className="flex items-center justify-between gap-3 mt-3">
-                    <h3 className="text-xl md:text-2xl font-medium text-secondary font-primary">
-                      {item.name}
+                    <h3 className="mt-5 font-primary text-2xl text-secondary">
+                      {step.title}
                     </h3>
 
-                    <img
-                      src="./src/assets/icons/arrow.svg"
-                      alt=""
-                      className="w-4 shrink-0"
-                    />
+                    <p className="mt-4 max-w-sm text-sm leading-7 text-[#858779]">
+                      {step.description}
+                    </p>
                   </div>
-                </Link>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
+                </Reveal>
+              ))}
+            </div>
 
-      {/* NEWSLETTER */}
-      <section className="bg-support py-16">
-        <div className="container mx-auto px-4 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-10 lg:gap-16">
-            <Reveal direction="right">
-              <div className="flex flex-col gap-5">
-                <p className="text-[11px] md:text-[13px] text-secondary">
-                  GOOD THINGS GROW SLOWLY
+            <Reveal className="mt-12 text-center">
+              <Link
+                to="/process"
+                className="inline-flex items-center gap-3 rounded-full bg-secondary px-8 py-4 text-sm font-medium text-white transition-all hover:bg-[#426653]"
+              >
+                Explore Our Process
+                <FiArrowRight size={17} />
+              </Link>
+            </Reveal>
+          </div>
+        </section>
+
+        {/* ==========================================
+            JOURNAL
+        ========================================== */}
+        <section className="bg-support py-20 md:py-28">
+          <div className="container mx-auto px-5 lg:px-8">
+            <Reveal className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
+              <div>
+                <p className="mb-4 text-xs uppercase tracking-[0.25em] text-[#858779]">
+                  Notes from nature
                 </p>
 
-                <h2 className="text-4xl md:text-5xl lg:text-6xl font-primary text-secondary">
-                  A little nature in your inbox.
+                <h2 className="font-primary text-4xl text-secondary md:text-5xl">
+                  The journal.
                 </h2>
 
-                <p className="text-sm text-secondary leading-7">
-                  New collections, studio stories and thoughtful things. Not too
-                  often.
+                <p className="mt-4 max-w-lg text-sm leading-7 text-[#858779]">
+                  Stories, inspirations, and little discoveries
+                  from the world of botanical living.
                 </p>
               </div>
+
+              <Link
+                to="/journal"
+                className="inline-flex items-center gap-2 text-sm font-medium text-secondary transition-all hover:gap-4"
+              >
+                Visit the journal
+                <FiArrowRight size={17} />
+              </Link>
             </Reveal>
 
-            <Reveal direction="left" delay={0.15}>
-              <div className="flex flex-col justify-center gap-5">
-                <label
-                  htmlFor="newsletter-email"
-                  className="text-sm text-secondary"
-                >
-                  Your email address
-                </label>
+            <Reveal className="mt-10">
+              <Link
+                to="/journal"
+                className="group relative block overflow-hidden rounded-2xl bg-[#d9ddcf]"
+              >
+                <img
+                  src={heroImage}
+                  alt="Discover the Arkaz Studio journal"
+                  loading="lazy"
+                  className="h-[300px] w-full object-cover transition-transform duration-700 group-hover:scale-105 md:h-[420px]"
+                />
 
-                <form
-                  onSubmit={(e) => e.preventDefault()}
-                  className="flex items-center gap-3 border-b border-secondary"
-                >
-                  <input
-                    id="newsletter-email"
-                    type="email"
-                    placeholder="Enter your email"
-                    required
-                    className="w-full bg-transparent py-3 outline-none text-sm text-secondary placeholder:text-secondary/50"
-                  />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#172b20]/70 to-transparent" />
 
-                  <button
-                    type="submit"
-                    className="text-sm text-secondary whitespace-nowrap hover:underline cursor-pointer"
-                  >
-                    Subscribe ↗
-                  </button>
-                </form>
+                <div className="absolute inset-y-0 left-0 flex max-w-xl flex-col justify-center p-7 text-white md:p-14">
+                  <p className="text-xs uppercase tracking-[0.25em] text-white/75">
+                    Discover more
+                  </p>
 
-                <p className="text-[11px] text-secondary/70 leading-5">
-                  By subscribing, you agree to our privacy policy. Unsubscribe
-                  anytime.
-                </p>
-              </div>
+                  <h3 className="mt-5 font-primary text-3xl leading-tight md:text-5xl">
+                    A closer look at the beauty of nature.
+                  </h3>
+
+                  <span className="mt-7 inline-flex items-center gap-3 text-sm">
+                    Read our stories
+                    <FiArrowRight
+                      size={17}
+                      className="transition-transform group-hover:translate-x-2"
+                    />
+                  </span>
+                </div>
+              </Link>
             </Reveal>
           </div>
-        </div>
-      </section>
+        </section>
+
+        {/* ==========================================
+            FINAL SHOP CTA
+        ========================================== */}
+        <section className="bg-secondary px-5 py-20 text-center md:py-24">
+          <Reveal>
+            <p className="mb-5 text-xs uppercase tracking-[0.3em] text-white/60">
+              Find something meaningful
+            </p>
+
+            <h2 className="mx-auto max-w-3xl font-primary text-4xl leading-tight text-white md:text-5xl lg:text-6xl">
+              Bring the beauty of nature into your everyday.
+            </h2>
+
+            <p className="mx-auto mt-6 max-w-xl text-sm leading-7 text-white/70">
+              Explore our botanical collection and find a piece
+              that feels uniquely yours.
+            </p>
+
+            <Link
+              to="/products"
+              className="mt-9 inline-flex items-center gap-3 rounded-full bg-white px-8 py-4 text-sm font-medium text-secondary transition-all duration-300 hover:bg-[#e1e5d9] hover:gap-5"
+            >
+              Shop the Collection
+              <FiArrowRight size={17} />
+            </Link>
+          </Reveal>
+        </section>
+
+      </main>
 
       <Footer />
     </>
