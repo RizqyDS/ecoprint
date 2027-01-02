@@ -17,6 +17,7 @@ const reviewRoutes = require("./routes/reviewRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const shippingRoutes = require("./routes/shippingRoutes");
+const chatRoutes = require("./routes/chatRoutes");
 
 const app = express();
 
@@ -44,8 +45,6 @@ app.use(
 
 // Middleware
 app.use(express.json());
-
-app.use("/api/admin", adminRoutes);
 
 // Welcome
 app.get("/", (req, res) => {
@@ -101,5 +100,7 @@ app.use("/api/reviews", reviewRoutes);
 app.use("/api/notifications", notificationRoutes);
 // Shippping routes
 app.use("/api/shipping", shippingRoutes);
+// Chat routes
+app.use("/api/chat", chatRoutes);
 
 module.exports = app;

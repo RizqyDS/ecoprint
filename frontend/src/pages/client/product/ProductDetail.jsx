@@ -6,6 +6,7 @@ import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import Navbar from "../../../components/client/Navbar";
 import Footer from "../../../components/client/Footer";
 import Topbar from "../../../components/client/Topbar";
+import ProductChatWidget from "../../../components/client/ProductChatWidget";
 
 import { useCart } from "../../../context/useCart";
 import { useAuth } from "../../../context/useAuth";
@@ -99,10 +100,7 @@ export default function ProductDetail() {
 
   const wishlist = useContext(WishlistContext);
 
-  const {
-    isFavorite,
-    toggleWishlist,
-  } = wishlist || {};
+  const { isFavorite, toggleWishlist } = wishlist || {};
 
   const [product, setProduct] = useState(null);
   const [relatedProducts, setRelatedProducts] = useState([]);
@@ -181,9 +179,7 @@ export default function ProductDetail() {
         const productData = await productResponse.json();
 
         if (!productResponse.ok || !productData.success) {
-          throw new Error(
-            productData.message || "Failed to load product."
-          );
+          throw new Error(productData.message || "Failed to load product.");
         }
 
         const currentProduct = productData.product;
@@ -197,15 +193,9 @@ export default function ProductDetail() {
         if (productsResponse.ok) {
           const productsData = await productsResponse.json();
 
-          if (
-            productsData.success &&
-            Array.isArray(productsData.products)
-          ) {
+          if (productsData.success && Array.isArray(productsData.products)) {
             const related = productsData.products
-              .filter(
-                (item) =>
-                  String(item.id) !== String(currentProduct.id)
-              )
+              .filter((item) => String(item.id) !== String(currentProduct.id))
               .slice(0, 3);
 
             setRelatedProducts(related);
@@ -241,10 +231,9 @@ export default function ProductDetail() {
       try {
         setReviewsLoading(true);
 
-        const response = await fetch(
-          `${API_URL}/reviews/product/${id}`,
-          { signal: controller.signal }
-        );
+        const response = await fetch(`${API_URL}/reviews/product/${id}`, {
+          signal: controller.signal,
+        });
 
         const data = await response.json();
 
@@ -256,12 +245,10 @@ export default function ProductDetail() {
           data.summary || {
             total_reviews: 0,
             average_rating: "0",
-          }
+          },
         );
 
-        setReviews(
-          Array.isArray(data.reviews) ? data.reviews : []
-        );
+        setReviews(Array.isArray(data.reviews) ? data.reviews : []);
       } catch (error) {
         if (error.name !== "AbortError") {
           console.error("Fetch product reviews error:", error);
@@ -303,26 +290,21 @@ export default function ProductDetail() {
           return;
         }
 
-        const response = await fetch(
-          `${API_URL}/reviews/my-reviews`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-            signal: controller.signal,
-          }
-        );
+        const response = await fetch(`${API_URL}/reviews/my-reviews`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          signal: controller.signal,
+        });
 
         const data = await response.json();
 
         if (!response.ok || !data.success) {
-          throw new Error(
-            data.message || "Failed to load your review."
-          );
+          throw new Error(data.message || "Failed to load your review.");
         }
 
         const existingReview = (data.reviews || []).find(
-          (item) => String(item.product_id) === String(id)
+          (item) => String(item.product_id) === String(id),
         );
 
         setMyReview(existingReview || null);
@@ -346,9 +328,7 @@ export default function ProductDetail() {
         <Navbar />
 
         <div className="min-h-[60vh] flex items-center justify-center bg-primary">
-          <p className="text-sm text-[#858779]">
-            Loading product...
-          </p>
+          <p className="text-sm text-[#858779]">Loading product...</p>
         </div>
 
         <Footer />
@@ -369,8 +349,7 @@ export default function ProductDetail() {
           </h1>
 
           <p className="text-gray-500 mt-3 text-center">
-            {fetchError ||
-              "Sorry, this product is currently unavailable."}
+            {fetchError || "Sorry, this product is currently unavailable."}
           </p>
 
           <Link
@@ -391,11 +370,9 @@ export default function ProductDetail() {
   const mainImage = selectedImage || images[0] || "";
 
   // PRODUCT INFORMATION
-  const category =
-    categoryLabels[product.category] || product.category;
+  const category = categoryLabels[product.category] || product.category;
 
-  const material =
-    materialLabels[product.material] || product.material;
+  const material = materialLabels[product.material] || product.material;
 
   const productType = product.product_type
     ? product.product_type.replaceAll("-", " ")
@@ -409,9 +386,7 @@ export default function ProductDetail() {
   };
 
   const increaseQuantity = () => {
-    setQuantity((prev) =>
-      Math.min(stock, prev + 1)
-    );
+    setQuantity((prev) => Math.min(stock, prev + 1));
   };
 
   // ADD TO CART
@@ -465,18 +440,14 @@ export default function ProductDetail() {
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(
-          data.message || "Failed to submit review."
-        );
+        throw new Error(data.message || "Failed to submit review.");
       }
 
       setMyReview(data.review);
       setReviewComment("");
       setReviewRating(5);
     } catch (error) {
-      setReviewError(
-        error.message || "Unable to submit your review."
-      );
+      setReviewError(error.message || "Unable to submit your review.");
     } finally {
       setReviewSubmitting(false);
     }
@@ -492,9 +463,7 @@ export default function ProductDetail() {
 
   // ACCORDION
   const toggleAccordion = (section) => {
-    setOpenAccordion((prev) =>
-      prev === section ? null : section
-    );
+    setOpenAccordion((prev) => (prev === section ? null : section));
   };
 
   const accordionItems = [
@@ -503,9 +472,9 @@ export default function ProductDetail() {
       title: "Materials & dimensions",
       content: (
         <p>
-          100% {material || "natural material"}. Botanical contact
-          print with carefully selected natural leaves. Naturally
-          dyed and hand-finished with care.
+          100% {material || "natural material"}. Botanical contact print with
+          carefully selected natural leaves. Naturally dyed and hand-finished
+          with care.
         </p>
       ),
     },
@@ -514,9 +483,8 @@ export default function ProductDetail() {
       title: "Care for your piece",
       content: (
         <p>
-          Gently hand wash cold with pH-neutral soap. Dry in the
-          shade. Avoid bleach and prolonged direct sunlight to
-          preserve the natural colors.
+          Gently hand wash cold with pH-neutral soap. Dry in the shade. Avoid
+          bleach and prolonged direct sunlight to preserve the natural colors.
         </p>
       ),
     },
@@ -525,9 +493,8 @@ export default function ProductDetail() {
       title: "Shipping & returns",
       content: (
         <p>
-          Ships in 2–3 business days. Delivery usually takes 3–5
-          business days. Unused pieces may be returned within 14
-          days, subject to store policy.
+          Ships in 2–3 business days. Delivery usually takes 3–5 business days.
+          Unused pieces may be returned within 14 days, subject to store policy.
         </p>
       ),
     },
@@ -587,7 +554,6 @@ export default function ProductDetail() {
       {/* PRODUCT DETAIL */}
       <section className="bg-primary pt-8 pb-14">
         <div className="container mx-auto px-4 lg:px-8">
-
           {/* BREADCRUMB */}
           <motion.div
             variants={fadeUp}
@@ -601,10 +567,7 @@ export default function ProductDetail() {
 
             <span>/</span>
 
-            <Link
-              to="/products"
-              className="hover:text-secondary transition"
-            >
+            <Link to="/products" className="hover:text-secondary transition">
               Shop
             </Link>
 
@@ -615,17 +578,14 @@ export default function ProductDetail() {
 
           {/* MAIN PRODUCT GRID */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10">
-
             {/* LEFT - PRODUCT GALLERY */}
             <motion.div
               variants={fadeLeft}
               initial={shouldReduceMotion ? false : "hidden"}
               animate="visible"
             >
-
               {/* MAIN IMAGE */}
               <div className="relative bg-[#ebe7dc] overflow-hidden">
-
                 {mainImage ? (
                   <AnimatePresence mode="wait">
                     <motion.img
@@ -634,15 +594,11 @@ export default function ProductDetail() {
                       alt={product.name}
                       onClick={() => setIsZoomOpen(true)}
                       initial={
-                        shouldReduceMotion
-                          ? false
-                          : { opacity: 0, scale: 1.03 }
+                        shouldReduceMotion ? false : { opacity: 0, scale: 1.03 }
                       }
                       animate={{ opacity: 1, scale: 1 }}
                       exit={
-                        shouldReduceMotion
-                          ? {}
-                          : { opacity: 0, scale: 0.98 }
+                        shouldReduceMotion ? {} : { opacity: 0, scale: 0.98 }
                       }
                       transition={{ duration: 0.4 }}
                       className="w-full h-87.5 sm:h-120 lg:h-135 object-cover cursor-zoom-in"
@@ -667,12 +623,8 @@ export default function ProductDetail() {
                 <motion.button
                   type="button"
                   onClick={() => handleToggleWishlist(product.id)}
-                  whileHover={
-                    shouldReduceMotion ? {} : { scale: 1.1 }
-                  }
-                  whileTap={
-                    shouldReduceMotion ? {} : { scale: 0.9 }
-                  }
+                  whileHover={shouldReduceMotion ? {} : { scale: 1.1 }}
+                  whileTap={shouldReduceMotion ? {} : { scale: 0.9 }}
                   className="absolute top-4 right-4 z-10 w-11 h-11 rounded-full bg-[#fffefa] shadow-md flex items-center justify-center hover:bg-[#f5f1e8] transition"
                   aria-label={
                     checkFavorite(product.id)
@@ -700,12 +652,8 @@ export default function ProductDetail() {
                   <motion.button
                     type="button"
                     onClick={() => setIsZoomOpen(true)}
-                    whileHover={
-                      shouldReduceMotion ? {} : { scale: 1.08 }
-                    }
-                    whileTap={
-                      shouldReduceMotion ? {} : { scale: 0.95 }
-                    }
+                    whileHover={shouldReduceMotion ? {} : { scale: 1.08 }}
+                    whileTap={shouldReduceMotion ? {} : { scale: 0.95 }}
                     className="absolute bottom-4 right-4 bg-[#fffefa] p-3 text-secondary hover:bg-secondary hover:text-white transition"
                     aria-label="Zoom product image"
                   >
@@ -722,12 +670,8 @@ export default function ProductDetail() {
                       key={image}
                       type="button"
                       onClick={() => setSelectedImage(image)}
-                      whileHover={
-                        shouldReduceMotion ? {} : { y: -3 }
-                      }
-                      whileTap={
-                        shouldReduceMotion ? {} : { scale: 0.97 }
-                      }
+                      whileHover={shouldReduceMotion ? {} : { y: -3 }}
+                      whileTap={shouldReduceMotion ? {} : { scale: 0.97 }}
                       className={`overflow-hidden border-2 transition ${
                         mainImage === image
                           ? "border-secondary"
@@ -753,7 +697,6 @@ export default function ProductDetail() {
               transition={{ delay: 0.1 }}
               className="flex flex-col"
             >
-
               {/* CATEGORY */}
               <p className="text-[10px] uppercase tracking-wider text-[#858779] mb-4">
                 {category}
@@ -774,9 +717,7 @@ export default function ProductDetail() {
                   {Array.from({ length: 5 }, (_, index) => (
                     <span key={index} className="text-sm">
                       {index <
-                      Math.round(
-                        Number(reviewSummary.average_rating || 0)
-                      )
+                      Math.round(Number(reviewSummary.average_rating || 0))
                         ? "★"
                         : "☆"}
                     </span>
@@ -784,9 +725,7 @@ export default function ProductDetail() {
                 </div>
 
                 <span className="text-[10px] text-[#858779]">
-                  {Number(
-                    reviewSummary.average_rating || 0
-                  ).toFixed(1)}
+                  {Number(reviewSummary.average_rating || 0).toFixed(1)}
                   {" · "}
                   {reviewSummary.total_reviews}{" "}
                   {Number(reviewSummary.total_reviews) === 1
@@ -832,9 +771,7 @@ export default function ProductDetail() {
 
               {/* SIZE */}
               <div className="flex items-center justify-between mt-5">
-                <p className="text-[11px] text-[#526354]">
-                  Size: 90 × 90 cm
-                </p>
+                <p className="text-[11px] text-[#526354]">Size: 90 × 90 cm</p>
 
                 <button
                   type="button"
@@ -850,9 +787,7 @@ export default function ProductDetail() {
               <div className="flex items-center gap-2 mt-5">
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    stock > 0
-                      ? "bg-[#426653]"
-                      : "bg-red-500"
+                    stock > 0 ? "bg-[#426653]" : "bg-red-500"
                   }`}
                 />
 
@@ -870,9 +805,7 @@ export default function ProductDetail() {
                     type="button"
                     onClick={decreaseQuantity}
                     disabled={quantity <= 1}
-                    whileTap={
-                      shouldReduceMotion ? {} : { scale: 0.9 }
-                    }
+                    whileTap={shouldReduceMotion ? {} : { scale: 0.9 }}
                     className="px-3 py-3 text-secondary hover:bg-[#ebe9df] disabled:opacity-40"
                     aria-label="Decrease quantity"
                   >
@@ -887,9 +820,7 @@ export default function ProductDetail() {
                     type="button"
                     onClick={increaseQuantity}
                     disabled={quantity >= stock}
-                    whileTap={
-                      shouldReduceMotion ? {} : { scale: 0.9 }
-                    }
+                    whileTap={shouldReduceMotion ? {} : { scale: 0.9 }}
                     className="px-3 py-3 text-secondary hover:bg-[#ebe9df] disabled:opacity-40"
                     aria-label="Increase quantity"
                   >
@@ -897,9 +828,7 @@ export default function ProductDetail() {
                   </motion.button>
                 </div>
 
-                <span className="text-[10px] text-[#858779]">
-                  Quantity
-                </span>
+                <span className="text-[10px] text-[#858779]">Quantity</span>
               </div>
 
               {/* ADD TO CART BUTTON */}
@@ -908,14 +837,10 @@ export default function ProductDetail() {
                 onClick={handleAddToCart}
                 disabled={stock <= 0}
                 whileHover={
-                  shouldReduceMotion || stock <= 0
-                    ? {}
-                    : { scale: 1.02 }
+                  shouldReduceMotion || stock <= 0 ? {} : { scale: 1.02 }
                 }
                 whileTap={
-                  shouldReduceMotion || stock <= 0
-                    ? {}
-                    : { scale: 0.98 }
+                  shouldReduceMotion || stock <= 0 ? {} : { scale: 0.98 }
                 }
                 className="w-full flex items-center justify-center gap-3 border border-secondary text-secondary px-4 py-3 mt-3 text-xs hover:bg-[#ebe9df] transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
@@ -949,32 +874,29 @@ export default function ProductDetail() {
                 )}
               </AnimatePresence>
 
+              {/* PRODUCT LIVE CHAT */}
+              <ProductChatWidget product={product} />
+
               {/* RESERVE & ORDER BUTTON */}
               <motion.button
                 type="button"
                 onClick={handleOrder}
                 disabled={stock <= 0}
                 whileHover={
-                  shouldReduceMotion || stock <= 0
-                    ? {}
-                    : { scale: 1.02 }
+                  shouldReduceMotion || stock <= 0 ? {} : { scale: 1.02 }
                 }
                 whileTap={
-                  shouldReduceMotion || stock <= 0
-                    ? {}
-                    : { scale: 0.98 }
+                  shouldReduceMotion || stock <= 0 ? {} : { scale: 0.98 }
                 }
                 className="w-full flex items-center justify-center gap-3 bg-secondary text-white px-4 py-3 mt-3 text-xs hover:bg-[#365b47] transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {stock > 0
                   ? `Reserve & order · ${formatPrice(
-                      Number(product.price) * quantity
+                      Number(product.price) * quantity,
                     )}`
                   : "Out of stock"}
 
-                {stock > 0 && (
-                  <FiArrowUpRight size={16} />
-                )}
+                {stock > 0 && <FiArrowUpRight size={16} />}
               </motion.button>
 
               {/* RESERVATION NOTE */}
@@ -1002,11 +924,7 @@ export default function ProductDetail() {
                 ].map((item, index) => (
                   <motion.div
                     key={index}
-                    initial={
-                      shouldReduceMotion
-                        ? false
-                        : { opacity: 0, x: 15 }
-                    }
+                    initial={shouldReduceMotion ? false : { opacity: 0, x: 15 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{
                       duration: 0.4,
@@ -1033,7 +951,6 @@ export default function ProductDetail() {
       >
         <div className="container mx-auto px-4 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20">
-
             {/* PRODUCT STORY */}
             <motion.div variants={fadeLeft}>
               <p className="text-[10px] uppercase tracking-wider text-[#858779] mb-5">
@@ -1048,20 +965,19 @@ export default function ProductDetail() {
 
               <div className="text-sm text-[#858779] leading-7 mt-5 space-y-4">
                 <p>
-                  We gather botanical materials locally, arrange each
-                  one by hand, and carefully create every piece with
-                  natural textures and earthy tones.
+                  We gather botanical materials locally, arrange each one by
+                  hand, and carefully create every piece with natural textures
+                  and earthy tones.
                 </p>
 
                 <p>
-                  The pigments emerge slowly, revealing organic
-                  shapes and warm natural colors.
+                  The pigments emerge slowly, revealing organic shapes and warm
+                  natural colors.
                 </p>
 
                 <p>
-                  Each piece may differ slightly from the photographs.
-                  That's the beauty of a print made by nature, not a
-                  machine.
+                  Each piece may differ slightly from the photographs. That's
+                  the beauty of a print made by nature, not a machine.
                 </p>
               </div>
             </motion.div>
@@ -1072,23 +988,17 @@ export default function ProductDetail() {
               className="border-t border-[#d8d2c3]"
             >
               {accordionItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="border-b border-[#d8d2c3] py-5"
-                >
+                <div key={item.id} className="border-b border-[#d8d2c3] py-5">
                   <button
                     type="button"
                     onClick={() => toggleAccordion(item.id)}
                     className="w-full flex items-center justify-between text-left"
                   >
-                    <span className="text-sm text-[#284333]">
-                      {item.title}
-                    </span>
+                    <span className="text-sm text-[#284333]">{item.title}</span>
 
                     <motion.span
                       animate={{
-                        rotate:
-                          openAccordion === item.id ? 180 : 0,
+                        rotate: openAccordion === item.id ? 180 : 0,
                       }}
                       transition={{ duration: 0.25 }}
                     >
@@ -1104,15 +1014,11 @@ export default function ProductDetail() {
                     {openAccordion === item.id && (
                       <motion.div
                         initial={
-                          shouldReduceMotion
-                            ? false
-                            : { height: 0, opacity: 0 }
+                          shouldReduceMotion ? false : { height: 0, opacity: 0 }
                         }
                         animate={{ height: "auto", opacity: 1 }}
                         exit={
-                          shouldReduceMotion
-                            ? {}
-                            : { height: 0, opacity: 0 }
+                          shouldReduceMotion ? {} : { height: 0, opacity: 0 }
                         }
                         transition={{
                           duration: 0.3,
@@ -1142,23 +1048,17 @@ export default function ProductDetail() {
       >
         <div className="container mx-auto px-4 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-10 lg:gap-16">
-
             {/* RATING SUMMARY */}
             <motion.div variants={fadeLeft}>
               <h2 className="text-5xl font-primary text-secondary">
-                {Number(
-                  reviewSummary.average_rating || 0
-                ).toFixed(1)}{" "}
-                / 5
+                {Number(reviewSummary.average_rating || 0).toFixed(1)} / 5
               </h2>
 
               <div className="flex items-center gap-1 text-[#b78b42] mt-3 text-lg">
                 {Array.from({ length: 5 }, (_, index) => (
                   <span key={index}>
                     {index <
-                    Math.round(
-                      Number(reviewSummary.average_rating || 0)
-                    )
+                    Math.round(Number(reviewSummary.average_rating || 0))
                       ? "★"
                       : "☆"}
                   </span>
@@ -1200,10 +1100,7 @@ export default function ProductDetail() {
               ) : (
                 <div className="divide-y divide-[#deded3]">
                   {reviews.map((review) => (
-                    <article
-                      key={review.id}
-                      className="py-6 first:pt-0"
-                    >
+                    <article key={review.id} className="py-6 first:pt-0">
                       <div className="flex items-center gap-3">
                         {review.customer_avatar ? (
                           <img
@@ -1226,13 +1123,14 @@ export default function ProductDetail() {
 
                           <p className="text-[10px] text-[#858779] mt-1">
                             {review.created_at
-                              ? new Date(
-                                  review.created_at
-                                ).toLocaleDateString("en-US", {
-                                  year: "numeric",
-                                  month: "long",
-                                  day: "numeric",
-                                })
+                              ? new Date(review.created_at).toLocaleDateString(
+                                  "en-US",
+                                  {
+                                    year: "numeric",
+                                    month: "long",
+                                    day: "numeric",
+                                  },
+                                )
                               : ""}
                           </p>
                         </div>
@@ -1241,16 +1139,11 @@ export default function ProductDetail() {
                           className="ml-auto text-[#b78b42] text-sm"
                           aria-label={`${review.rating} out of 5 stars`}
                         >
-                          {"★".repeat(
-                            Number(review.rating) || 0
-                          )}
+                          {"★".repeat(Number(review.rating) || 0)}
 
                           <span className="text-[#deded3]">
                             {"★".repeat(
-                              Math.max(
-                                0,
-                                5 - (Number(review.rating) || 0)
-                              )
+                              Math.max(0, 5 - (Number(review.rating) || 0)),
                             )}
                           </span>
                         </div>
@@ -1275,9 +1168,8 @@ export default function ProductDetail() {
             </h3>
 
             <p className="text-xs text-[#858779] mt-2 leading-6">
-              Reviews are available to customers who have purchased
-              and received this product. Submitted reviews will appear
-              after admin approval.
+              Reviews are available to customers who have purchased and received
+              this product. Submitted reviews will appear after admin approval.
             </p>
 
             {!isAuthenticated || user?.role !== "customer" ? (
@@ -1320,16 +1212,13 @@ export default function ProductDetail() {
 
                 {myReview.status === "rejected" && (
                   <p className="text-[11px] text-[#858779] mt-3">
-                    This review was not approved. Please contact the store
-                    if you need assistance.
+                    This review was not approved. Please contact the store if
+                    you need assistance.
                   </p>
                 )}
               </div>
             ) : (
-              <form
-                onSubmit={handleSubmitReview}
-                className="mt-6 space-y-5"
-              >
+              <form onSubmit={handleSubmitReview} className="mt-6 space-y-5">
                 <div>
                   <label className="block text-xs text-[#526354] mb-2">
                     Your rating
@@ -1374,9 +1263,7 @@ export default function ProductDetail() {
                   <textarea
                     id="product-review-comment"
                     value={reviewComment}
-                    onChange={(event) =>
-                      setReviewComment(event.target.value)
-                    }
+                    onChange={(event) => setReviewComment(event.target.value)}
                     maxLength={2000}
                     rows={4}
                     placeholder="Tell us what you think about this product..."
@@ -1399,15 +1286,12 @@ export default function ProductDetail() {
                   disabled={reviewSubmitting}
                   className="px-6 py-3 bg-secondary text-white text-xs hover:bg-[#365b47] transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {reviewSubmitting
-                    ? "Submitting..."
-                    : "Submit review"}
+                  {reviewSubmitting ? "Submitting..." : "Submit review"}
                 </button>
 
                 <p className="text-[10px] text-[#858779]">
-                  Only one review can be submitted per product.
-                  You can edit it later from your account when that
-                  feature is available.
+                  Only one review can be submitted per product. You can edit it
+                  later from your account when that feature is available.
                 </p>
               </form>
             )}
@@ -1419,7 +1303,6 @@ export default function ProductDetail() {
       {relatedProducts.length > 0 && (
         <section className="bg-primary py-16 lg:py-20">
           <div className="container mx-auto px-4 lg:px-8">
-
             <motion.div
               variants={fadeUp}
               initial={shouldReduceMotion ? false : "hidden"}
@@ -1440,18 +1323,12 @@ export default function ProductDetail() {
                 return (
                   <motion.div
                     key={item.id}
-                    initial={
-                      shouldReduceMotion
-                        ? false
-                        : { opacity: 0, y: 25 }
-                    }
+                    initial={shouldReduceMotion ? false : { opacity: 0, y: 25 }}
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.2 }}
                     transition={{
                       duration: 0.55,
-                      delay: shouldReduceMotion
-                        ? 0
-                        : index * 0.12,
+                      delay: shouldReduceMotion ? 0 : index * 0.12,
                     }}
                     className="group"
                   >
@@ -1463,9 +1340,7 @@ export default function ProductDetail() {
                             src={itemImages[0]}
                             alt={item.name}
                             whileHover={
-                              shouldReduceMotion
-                                ? {}
-                                : { scale: 1.05 }
+                              shouldReduceMotion ? {} : { scale: 1.05 }
                             }
                             transition={{ duration: 0.6 }}
                             className="w-full h-75 sm:h-87.5 object-cover"
@@ -1483,12 +1358,8 @@ export default function ProductDetail() {
                       <motion.button
                         type="button"
                         onClick={() => handleToggleWishlist(item.id)}
-                        whileHover={
-                          shouldReduceMotion ? {} : { scale: 1.1 }
-                        }
-                        whileTap={
-                          shouldReduceMotion ? {} : { scale: 0.9 }
-                        }
+                        whileHover={shouldReduceMotion ? {} : { scale: 1.1 }}
+                        whileTap={shouldReduceMotion ? {} : { scale: 0.9 }}
                         className="absolute top-3 right-3 z-10 bg-[#fffefa] w-10 h-10 rounded-full shadow-md flex items-center justify-center hover:bg-[#f5f1e8] transition"
                         aria-label={
                           itemIsFavorite
@@ -1513,10 +1384,7 @@ export default function ProductDetail() {
                     </div>
 
                     {/* PRODUCT DETAILS */}
-                    <Link
-                      to={`/products/${item.id}`}
-                      className="block"
-                    >
+                    <Link to={`/products/${item.id}`} className="block">
                       <div className="flex items-center justify-between gap-3 mt-4">
                         <h3 className="font-primary text-lg text-secondary group-hover:underline">
                           {item.name}
@@ -1532,8 +1400,7 @@ export default function ProductDetail() {
                           item.material ||
                           "Natural material"}
                         {" · "}
-                        {categoryLabels[item.category] ||
-                          item.category}
+                        {categoryLabels[item.category] || item.category}
                       </p>
                     </Link>
                   </motion.div>
@@ -1571,17 +1438,9 @@ export default function ProductDetail() {
             <motion.img
               src={mainImage}
               alt={product.name}
-              initial={
-                shouldReduceMotion
-                  ? false
-                  : { opacity: 0, scale: 0.9 }
-              }
+              initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
-              exit={
-                shouldReduceMotion
-                  ? {}
-                  : { opacity: 0, scale: 0.95 }
-              }
+              exit={shouldReduceMotion ? {} : { opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.3 }}
               className="max-w-full max-h-[85vh] object-contain"
               onClick={(event) => event.stopPropagation()}

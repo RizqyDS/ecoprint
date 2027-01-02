@@ -17,21 +17,22 @@ export default function AdminTopbar({ onMenuClick }) {
   const [unreadCount, setUnreadCount] = useState(0);
 
   // PAGE TITLE
-  const pageTitles = {
-    "/admin": "Overview",
-    "/admin/products": "Products",
-    "/admin/orders": "Orders & Bookings",
-    "/admin/customers": "Customers",
-    "/admin/reports": "Sales & Reports",
-    "/admin/sales": "Sales & Reports",
-    "/admin/discounts": "Discounts",
-    "/admin/reviews": "Reviews",
-    "/admin/stock-movements": "Stock Movements",
-    "/admin/inventory-adjustment": "Inventory Adjustment",
-    "/admin/inventory-overview": "Inventory Overview",
-    "/admin/settings": "Settings",
-    "/notifications": "Notifications",
-  };
+const pageTitles = {
+  "/admin": "Overview",
+  "/admin/products": "Products",
+  "/admin/orders": "Orders & Bookings",
+  "/admin/chat": "Live Chat",
+  "/admin/customers": "Customers",
+  "/admin/reports": "Sales & Reports",
+  "/admin/sales": "Sales & Reports",
+  "/admin/discounts": "Discounts",
+  "/admin/reviews": "Reviews",
+  "/admin/stock-movements": "Stock Movements",
+  "/admin/inventory-adjustment": "Inventory Adjustment",
+  "/admin/inventory-overview": "Inventory Overview",
+  "/admin/settings": "Settings",
+  "/notifications": "Notifications",
+};
 
   const pageTitle =
     pageTitles[location.pathname] || "Admin";

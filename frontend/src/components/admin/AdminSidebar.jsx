@@ -19,6 +19,7 @@ import {
   FiBarChart2,
   FiTrendingUp,
   FiStar,
+  FiMessageCircle,
 } from "react-icons/fi";
 
 const navigation = [
@@ -36,6 +37,11 @@ const navigation = [
     icon: PiShoppingCart,
     label: "Orders & bookings",
     path: "/admin/orders",
+  },
+  {
+    icon: FiMessageCircle,
+    label: "Live Chat",
+    path: "/admin/chat",
   },
   {
     icon: LuBoxes,
@@ -135,7 +141,6 @@ export default function AdminSidebar({
             </h1>
           )}
 
-          {/* DESKTOP COLLAPSE BUTTON */}
           <button
             type="button"
             onClick={onToggle}
@@ -151,7 +156,6 @@ export default function AdminSidebar({
             )}
           </button>
 
-          {/* MOBILE CLOSE BUTTON */}
           <button
             type="button"
             onClick={onClose}
@@ -183,7 +187,9 @@ export default function AdminSidebar({
                 onClick={onClose}
                 title={isCollapsed ? item.label : ""}
                 className={({ isActive }) =>
-                  `flex items-center ${isCollapsed ? "justify-center" : "gap-3"}
+                  `flex items-center ${
+                    isCollapsed ? "justify-center" : "gap-3"
+                  }
                   px-3 py-3 rounded transition
                   ${
                     isActive

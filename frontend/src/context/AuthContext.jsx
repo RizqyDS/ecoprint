@@ -1,14 +1,48 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AuthContext } from "./authContext";
+import { createChatSocket } from "../services/chatSocket";
 
 const API_URL = "http://localhost:5001/api";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(
-    localStorage.getItem("arkaz-token")
-  );
+  const [token, setToken] = useState(localStorage.getItem("arkaz-token"));
   const [loading, setLoading] = useState(true);
+
+  const socket = useMemo(
+    () => (token ? createChatSocket(token) : null),
+    [token],
+  );
+
+  useEffect(() => {
+    if (!socket) return;
+
+    socket.connect();
+
+    socket.on("connect", () => {
+      console.log("Arkaz Chat Socket connected:", socket.id);
+    });
+
+    socket.on("connect_error", (error) => {
+      console.error("Arkaz Chat Socket error:", error.message);
+    });
+
+    socket.on("message:new", (message) => {
+      console.log("New real-time chat message:", message);
+    });
+
+    socket.on("conversation:joined", (data) => {
+      console.log("Joined conversation:", data);
+    });
+
+    socket.on("chat:error", (error) => {
+      console.error("Chat socket error:", error.message);
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [socket]);
 
   // Verify existing session
   useEffect(() => {
@@ -125,7 +159,7 @@ export function AuthProvider({ children }) {
   const changePassword = async (
     currentPassword,
     newPassword,
-    confirmPassword
+    confirmPassword,
   ) => {
     if (!token) {
       throw new Error("You must be logged in.");
@@ -227,6 +261,7 @@ export function AuthProvider({ children }) {
       value={{
         user,
         token,
+        socket,
         loading,
         login,
         register,

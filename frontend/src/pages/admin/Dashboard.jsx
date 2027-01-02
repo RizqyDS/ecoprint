@@ -17,6 +17,8 @@ import {
 
 import AdminLayout from "../../components/admin/AdminLayout";
 
+import ChatSocketTest from "../../components/ChatSocketTest";
+
 import {
   Chart as ChartJS,
   ArcElement,
@@ -852,6 +854,7 @@ export default function Dashboard() {
 
   return (
     <AdminLayout>
+      <ChatSocketTest />
       <div className="space-y-6">
         {/* HEADER */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

@@ -5,6 +5,8 @@ import Topbar from "../../components/client/Topbar";
 import Navbar from "../../components/client/Navbar";
 import Footer from "../../components/client/Footer";
 
+import ChatSocketTest from "../../components/ChatSocketTest";
+
 import { useAuth } from "../../context/useAuth";
 
 const API_URL = "http://localhost:5001/api";
@@ -152,7 +154,7 @@ export default function MyOrders() {
     <main className="bg-primary text-secondary min-h-screen">
       <Topbar />
       <Navbar />
-
+      <ChatSocketTest />
       <section className="container mx-auto px-4 lg:px-8 py-14">
         {/* PAGE HEADER */}
 

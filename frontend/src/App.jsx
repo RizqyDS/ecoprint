@@ -1,3 +1,4 @@
+
 import { Routes, Route } from "react-router-dom";
 
 // Authentication
@@ -39,6 +40,7 @@ import AdminInventoryOverview from "./pages/admin/AdminInventoryOverview";
 import AdminSettings from "./pages/admin/AdminSettings";
 import CustomerAnalytics from "./pages/admin/CustomerAnalytics";
 import AdminReviews from "./pages/admin/AdminReviews";
+import AdminChat from "./pages/admin/AdminChat";
 
 // Login Pages
 import Login from "./pages/auth/Login";
@@ -50,10 +52,7 @@ function App() {
     <AuthProvider>
       <WishlistProvider>
         <Routes>
-          {/* ==========================================
-              CLIENT ROUTES - PUBLIC
-          ========================================== */}
-
+          {/* CLIENT ROUTES */}
           <Route path="/" element={<Home />} />
 
           <Route path="/products" element={<Products />} />
@@ -72,10 +71,7 @@ function App() {
 
           <Route path="/cart" element={<Cart />} />
 
-          {/* ==========================================
-              AUTHENTICATION ROUTES
-          ========================================== */}
-
+          {/* AUTHENTICATION ROUTES */}
           <Route path="/login" element={<Login />} />
 
           <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -86,12 +82,11 @@ function App() {
 
           <Route path="/customer/login" element={<CustomerLogin />} />
 
-          {/* ==========================================
-              OWNER AND ADMIN ROUTES
-          ========================================== */}
-
+          {/* OWNER AND ADMIN ROUTES */}
           <Route element={<ProtectedRoute allowedRoles={["owner", "admin"]} />}>
             <Route path="/admin" element={<Dashboard />} />
+
+            <Route path="/admin/chat" element={<AdminChat />} />
 
             <Route path="/admin/products" element={<AdminProducts />} />
 
@@ -113,10 +108,7 @@ function App() {
             />
           </Route>
 
-          {/* ==========================================
-              OWNER ONLY ROUTES
-          ========================================== */}
-
+          {/* OWNER ONLY ROUTES */}
           <Route element={<ProtectedRoute allowedRoles={["owner"]} />}>
             <Route path="/admin/discounts" element={<Discounts />} />
 
@@ -138,10 +130,7 @@ function App() {
             <Route path="/admin/settings" element={<AdminSettings />} />
           </Route>
 
-          {/* ==========================================
-              CUSTOMER ROUTES - PROTECTED
-          ========================================== */}
-
+          {/* CUSTOMER ROUTES */}
           <Route
             element={
               <ProtectedRoute
@@ -161,11 +150,7 @@ function App() {
             <Route path="/wishlist" element={<Wishlist />} />
           </Route>
 
-          {/* ==========================================
-              NOTIFICATION CENTER
-              CUSTOMER, ADMIN, OWNER
-          ========================================== */}
-
+          {/* NOTIFICATION CENTER */}
           <Route
             element={
               <ProtectedRoute allowedRoles={["customer", "admin", "owner"]} />
@@ -174,10 +159,7 @@ function App() {
             <Route path="/notifications" element={<NotificationCenter />} />
           </Route>
 
-          {/* ==========================================
-              UNAUTHORIZED
-          ========================================== */}
-
+          {/* UNAUTHORIZED */}
           <Route
             path="/unauthorized"
             element={

@@ -7,6 +7,6 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     host: "0.0.0.0",
-    allowedHosts: ["d0fd-157-85-213-70.ngrok-free.app"],
+    allowedHosts: ["f9ed-157-85-213-70.ngrok-free.app"],
   },
 });
