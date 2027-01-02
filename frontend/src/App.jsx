@@ -24,6 +24,7 @@ import OrderDetail from "./pages/client/OrderDetail";
 import Wishlist from "./pages/client/Wishlist";
 import MyReviews from "./pages/client/MyReviews";
 import NotificationCenter from "./pages/client/NotificationCenter";
+import CustomerChat from "./pages/client/CustomerChat";
 
 // Admin Pages
 import Dashboard from "./pages/admin/Dashboard";
@@ -146,6 +147,8 @@ function App() {
             <Route path="/account/orders/:id" element={<OrderDetail />} />
 
             <Route path="/account/reviews" element={<MyReviews />} />
+
+            <Route path="/account/chat" element={<CustomerChat />} />
 
             <Route path="/wishlist" element={<Wishlist />} />
           </Route>

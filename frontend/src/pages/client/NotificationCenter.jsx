@@ -1,9 +1,9 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
   FiBell,
+  FiMessageCircle,
   FiCheck,
   FiCheckCircle,
   FiTrash2,
@@ -32,6 +32,7 @@ const API_BASE = "http://localhost:5001/api";
 // ==========================================
 
 const getNotificationIcon = (type) => {
+  if (type?.includes("chat")) return FiMessageCircle;
   if (type?.includes("payment")) return FiCreditCard;
   if (type?.includes("shipped")) return FiTruck;
   if (type?.includes("order")) return FiShoppingBag;

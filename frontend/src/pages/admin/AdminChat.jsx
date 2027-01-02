@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FiMessageCircle,
   FiSearch,
@@ -11,6 +11,8 @@ import {
   FiCheck,
   FiAlertCircle,
 } from "react-icons/fi";
+
+import { useSearchParams } from "react-router-dom";
 
 import AdminLayout from "../../components/admin/AdminLayout";
 import { useAuth } from "../../context/useAuth";
@@ -62,6 +64,11 @@ const getErrorMessage = (data, fallback) => {
 
 export default function AdminChat() {
   const { socket, user } = useAuth();
+  const [searchParams] = useSearchParams();
+
+  const requestedConversationId = searchParams.get("conversationId");
+
+  const processedConversationId = useRef(null);
 
   const token = localStorage.getItem("arkaz-token");
 
@@ -185,50 +192,94 @@ export default function AdminChat() {
   // SELECT CONVERSATION
   // ==========================================
 
-  const handleSelectConversation = async (conversation) => {
-    setSelectedConversation(conversation);
-    setMessages([]);
-    setMessageError("");
-    setMobileShowChat(true);
+  const handleSelectConversation = useCallback(
+    async (conversation) => {
+      setSelectedConversation(conversation);
+      setMessages([]);
+      setMessageError("");
+      setMobileShowChat(true);
 
-    const conversationId = String(conversation.id);
+      const conversationId = String(conversation.id);
 
-    if (socket) {
-      socket.emit("conversation:join", {
-        conversation_id: conversationId,
-      });
-    }
-
-    await fetchMessages(conversationId);
-
-    try {
-      const response = await fetch(
-        `${API_URL}/chat/conversations/${conversationId}/read`,
-        {
-          method: "PATCH",
-          headers: authHeaders,
-        },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(
-          getErrorMessage(data, "Failed to mark conversation as read."),
-        );
+      if (socket) {
+        socket.emit("conversation:join", {
+          conversation_id: conversationId,
+        });
       }
 
-      setConversations((current) =>
-        current.map((item) =>
-          String(item.id) === conversationId
-            ? { ...item, unread_count: 0 }
-            : item,
-        ),
-      );
-    } catch (err) {
-      console.error("Mark conversation as read error:", err);
+      await fetchMessages(conversationId);
+
+      try {
+        const response = await fetch(
+          `${API_URL}/chat/conversations/${conversationId}/read`,
+          {
+            method: "PATCH",
+            headers: authHeaders,
+          },
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(
+            getErrorMessage(data, "Failed to mark conversation as read."),
+          );
+        }
+
+        setConversations((current) =>
+          current.map((item) =>
+            String(item.id) === conversationId
+              ? { ...item, unread_count: 0 }
+              : item,
+          ),
+        );
+      } catch (err) {
+        console.error("Mark conversation as read error:", err);
+      }
+    },
+    [socket, fetchMessages, authHeaders],
+  );
+
+  // ==========================================
+  // OPEN CONVERSATION FROM NOTIFICATION
+  // ==========================================
+
+  useEffect(() => {
+    if (
+      !requestedConversationId ||
+      loadingConversations ||
+      processedConversationId.current === requestedConversationId
+    ) {
+      return;
     }
-  };
+
+    const conversation = conversations.find(
+      (item) => String(item.id) === String(requestedConversationId),
+    );
+
+    if (!conversation) {
+      const timer = setTimeout(() => {
+        processedConversationId.current = requestedConversationId;
+
+        setError("Conversation not found or you don't have access to it.");
+      }, 0);
+
+      return () => clearTimeout(timer);
+    }
+
+    const timer = setTimeout(() => {
+      processedConversationId.current = requestedConversationId;
+
+      handleSelectConversation(conversation);
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [
+    requestedConversationId,
+    loadingConversations,
+    conversations,
+    handleSelectConversation,
+  ]);
 
   // ==========================================
   // SOCKET.IO EVENTS

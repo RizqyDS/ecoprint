@@ -105,11 +105,6 @@ io.use(async (socket, next) => {
 // ==========================================
 
 io.on("connection", (socket) => {
-  console.log(
-    `Socket connected: User ${socket.user.id} (${socket.user.role})`
-  );
-
-  console.log("SOCKET SERVER INSTANCE:", SERVER_INSTANCE);
 
   // ========================================
   // JOIN PERSONAL AND ROLE ROOMS
@@ -117,12 +112,6 @@ io.on("connection", (socket) => {
 
   socket.join(`user:${socket.user.id}`);
   socket.join(`role:${socket.user.role}`);
-
-  console.log("Socket joined rooms:", {
-    user: socket.user.id,
-    role: socket.user.role,
-    rooms: [...socket.rooms],
-  });
 
   // ========================================
   // JOIN CONVERSATION ROOM

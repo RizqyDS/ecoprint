@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/useAuth";
 
@@ -22,6 +23,8 @@ import {
   FiMessageCircle,
 } from "react-icons/fi";
 
+const API_BASE = "http://localhost:5001/api";
+
 const navigation = [
   {
     icon: RxDashboard,
@@ -42,6 +45,7 @@ const navigation = [
     icon: FiMessageCircle,
     label: "Live Chat",
     path: "/admin/chat",
+    isChat: true,
   },
   {
     icon: LuBoxes,
@@ -92,12 +96,101 @@ export default function AdminSidebar({
   onClose,
 }) {
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { logout, socket } = useAuth();
+
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
+
+  // ==========================================
+  // FETCH UNREAD CHAT COUNT
+  // ==========================================
+
+  const fetchUnreadChatCount = useCallback(async () => {
+    try {
+      const token = localStorage.getItem("arkaz-token");
+
+      if (!token) return;
+
+      const response = await fetch(`${API_BASE}/chat/conversations`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) return;
+
+      const data = await response.json();
+
+      const conversations = data.conversations || [];
+
+      const totalUnread = conversations.reduce((total, conversation) => {
+        return total + Number(conversation.unread_count || 0);
+      }, 0);
+
+      setUnreadChatCount(totalUnread);
+    } catch (error) {
+      console.error("Failed to fetch unread chat count:", error);
+    }
+  }, []);
+
+  // ==========================================
+  // INITIAL FETCH + BACKUP SYNC
+  // ==========================================
+
+  useEffect(() => {
+    const initialTimer = setTimeout(() => {
+      fetchUnreadChatCount();
+    }, 0);
+
+    const interval = setInterval(() => {
+      fetchUnreadChatCount();
+    }, 10000);
+
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
+  }, [fetchUnreadChatCount]);
+
+  // ==========================================
+  // SOCKET.IO REALTIME UPDATE
+  // ==========================================
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleChatUpdate = () => {
+      fetchUnreadChatCount();
+    };
+
+    socket.on("conversation:new", handleChatUpdate);
+    socket.on("conversation:updated", handleChatUpdate);
+    socket.on("conversation:read", handleChatUpdate);
+    socket.on("conversation:closed", handleChatUpdate);
+
+    return () => {
+      socket.off("conversation:new", handleChatUpdate);
+      socket.off("conversation:updated", handleChatUpdate);
+      socket.off("conversation:read", handleChatUpdate);
+      socket.off("conversation:closed", handleChatUpdate);
+    };
+  }, [socket, fetchUnreadChatCount]);
+
+  // ==========================================
+  // LOGOUT
+  // ==========================================
 
   const handleLogout = () => {
     logout();
     onClose();
     navigate("/login", { replace: true });
+  };
+
+  // ==========================================
+  // BADGE DISPLAY
+  // ==========================================
+
+  const formatUnreadCount = (count) => {
+    return count > 99 ? "99+" : count;
   };
 
   return (
@@ -185,9 +278,15 @@ export default function AdminSidebar({
                 to={item.path}
                 end={item.path === "/admin"}
                 onClick={onClose}
-                title={isCollapsed ? item.label : ""}
+                title={
+                  isCollapsed
+                    ? item.isChat && unreadChatCount > 0
+                      ? `${item.label} - ${unreadChatCount} unread`
+                      : item.label
+                    : ""
+                }
                 className={({ isActive }) =>
-                  `flex items-center ${
+                  `relative flex items-center ${
                     isCollapsed ? "justify-center" : "gap-3"
                   }
                   px-3 py-3 rounded transition
@@ -198,10 +297,41 @@ export default function AdminSidebar({
                   }`
                 }
               >
-                <Icon size={19} className="shrink-0" />
+                {/* ICON */}
+                <span className="relative shrink-0">
+                  <Icon size={19} />
 
+                  {/* COLLAPSED BADGE */}
+                  {item.isChat && isCollapsed && unreadChatCount > 0 && (
+                    <span
+                      className="absolute -top-2 -right-3
+                        min-w-4 h-4 px-1
+                        flex items-center justify-center
+                        rounded-full bg-red-500 text-white
+                        text-[9px] font-bold"
+                    >
+                      {formatUnreadCount(unreadChatCount)}
+                    </span>
+                  )}
+                </span>
+
+                {/* LABEL */}
                 {!isCollapsed && (
-                  <span className="whitespace-nowrap">{item.label}</span>
+                  <span className="flex-1 whitespace-nowrap">
+                    {item.label}
+                  </span>
+                )}
+
+                {/* EXPANDED BADGE */}
+                {item.isChat && !isCollapsed && unreadChatCount > 0 && (
+                  <span
+                    className="min-w-5 h-5 px-1.5
+                      flex items-center justify-center
+                      rounded-full bg-red-500 text-white
+                      text-[10px] font-bold"
+                  >
+                    {formatUnreadCount(unreadChatCount)}
+                  </span>
                 )}
               </NavLink>
             );

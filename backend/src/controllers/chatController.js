@@ -25,7 +25,7 @@ const getConversationAccess = async (conversationId, user) => {
          customer_id = $2
          OR $3 IN ('owner', 'admin')
        )`,
-    [conversationId, user.id, user.role]
+    [conversationId, user.id, user.role],
   );
 
   return result.rows[0] || null;
@@ -51,10 +51,114 @@ const getFullMessage = async (conversationId, messageId) => {
      JOIN users sender ON sender.id = m.sender_id
      WHERE m.id = $1
        AND m.conversation_id = $2`,
-    [messageId, conversationId]
+    [messageId, conversationId],
   );
 
   return result.rows[0] || null;
+};
+
+// ==========================================
+// CHAT NOTIFICATION HELPERS
+// ==========================================
+
+const createChatNotifications = async (
+  client,
+  { conversationId, customerId, senderId, senderRole, message },
+) => {
+  const senderResult = await client.query(
+    `SELECT name FROM users WHERE id = $1`,
+    [senderId],
+  );
+
+  const senderName = senderResult.rows[0]?.name || "Arkaz Studio";
+
+  const preview =
+    message.length > 120 ? `${message.slice(0, 117)}...` : message;
+
+  const isCustomer = senderRole === "customer";
+
+  const title = isCustomer
+    ? "New customer message"
+    : "New message from Arkaz Studio";
+
+  const notificationMessage = isCustomer
+    ? `${senderName}: ${preview}`
+    : `Arkaz Studio: ${preview}`;
+
+  const link = isCustomer
+    ? `/admin/chat?conversationId=${conversationId}`
+    : `/account/chat?conversationId=${conversationId}`;
+
+  const metadata = JSON.stringify({
+    conversation_id: String(conversationId),
+    sender_id: String(senderId),
+    sender_role: senderRole,
+  });
+
+  const result = await client.query(
+    `WITH recipients AS (
+       SELECT id AS user_id
+       FROM users
+       WHERE $1 = 'customer'
+         AND role IN ('owner', 'admin')
+
+       UNION
+
+       SELECT $2::bigint AS user_id
+       WHERE $1 IN ('owner', 'admin')
+     )
+     INSERT INTO notifications (
+       user_id,
+       order_id,
+       type,
+       title,
+       message,
+       link,
+       is_read,
+       metadata,
+       created_at
+     )
+     SELECT
+       user_id,
+       NULL,
+       'chat_message',
+       $3,
+       $4,
+       $5,
+       FALSE,
+       $6::jsonb,
+       NOW()
+     FROM recipients
+     RETURNING
+       id,
+       user_id,
+       order_id,
+       type,
+       title,
+       message,
+       link,
+       is_read,
+       metadata,
+       created_at`,
+    [senderRole, customerId, title, notificationMessage, link, metadata],
+  );
+
+  return result.rows;
+};
+
+const emitNewNotifications = (req, notifications) => {
+  if (!notifications?.length) return;
+
+  const io = getSocketIO(req);
+
+  if (!io) return;
+
+  notifications.forEach((notification) => {
+    io.to(`user:${notification.user_id}`).emit(
+      "notification:new",
+      notification,
+    );
+  });
 };
 
 // ==========================================
@@ -113,7 +217,7 @@ const getConversationSummary = async (conversationId) => {
      ) latest ON TRUE
 
      WHERE c.id = $1`,
-    [conversationId]
+    [conversationId],
   );
 
   return result.rows[0] || null;
@@ -153,45 +257,15 @@ const emitNewMessage = async (req, conversationId, messageId) => {
 
     if (!io) return;
 
-    const chatMessage = await getFullMessage(
-      conversationId,
-      messageId
-    );
+    const chatMessage = await getFullMessage(conversationId, messageId);
 
     if (!chatMessage) return;
 
-    const ownerRoomSize =
-      io.sockets.adapter.rooms.get("role:owner")?.size || 0;
+    io.to(`conversation:${conversationId}`).emit("message:new", chatMessage);
 
-    const adminRoomSize =
-      io.sockets.adapter.rooms.get("role:admin")?.size || 0;
-
-    console.log("BROADCAST DEBUG:", {
-      conversation_id: String(conversationId),
-      sender_role: chatMessage.sender_role,
-      message_id: String(messageId),
-      server_instance: process.pid,
-      owner_room_size: ownerRoomSize,
-      admin_room_size: adminRoomSize,
-      connected_sockets: io.sockets.sockets.size,
-    });
-
-    // Send to users currently inside conversation.
-    io.to(`conversation:${conversationId}`).emit(
-      "message:new",
-      chatMessage
-    );
-
-    // Notify Owner and Admin inbox.
     emitConversationUpdated(io, {
       conversation_id: String(conversationId),
       message: chatMessage,
-    });
-
-    console.log("Message broadcast completed:", {
-      conversation_id: String(conversationId),
-      owner_room_size: ownerRoomSize,
-      admin_room_size: adminRoomSize,
     });
   } catch (error) {
     console.error("Socket.IO message event error:", error);
@@ -202,11 +276,7 @@ const emitNewMessage = async (req, conversationId, messageId) => {
 // BROADCAST NEW CONVERSATION
 // ==========================================
 
-const emitNewConversation = async (
-  req,
-  conversationId,
-  messageId
-) => {
+const emitNewConversation = async (req, conversationId, messageId) => {
   try {
     const io = getSocketIO(req);
 
@@ -214,10 +284,7 @@ const emitNewConversation = async (
 
     const conversation = await getConversationSummary(conversationId);
 
-    const firstMessage = await getFullMessage(
-      conversationId,
-      messageId
-    );
+    const firstMessage = await getFullMessage(conversationId, messageId);
 
     if (!conversation || !firstMessage) return;
 
@@ -226,26 +293,12 @@ const emitNewConversation = async (
       first_message: firstMessage,
     };
 
-    console.log("NEW CONVERSATION BROADCAST:", {
-      conversation_id: String(conversationId),
-      owner_room_size:
-        io.sockets.adapter.rooms.get("role:owner")?.size || 0,
-      admin_room_size:
-        io.sockets.adapter.rooms.get("role:admin")?.size || 0,
-    });
-
     io.to("role:owner").emit("conversation:new", payload);
     io.to("role:admin").emit("conversation:new", payload);
 
-    io.to(`user:${conversation.customer_id}`).emit(
-      "conversation:new",
-      payload
-    );
+    io.to(`user:${conversation.customer_id}`).emit("conversation:new", payload);
 
-    io.to(`conversation:${conversationId}`).emit(
-      "message:new",
-      firstMessage
-    );
+    io.to(`conversation:${conversationId}`).emit("message:new", firstMessage);
   } catch (error) {
     console.error("Socket.IO new conversation error:", error);
   }
@@ -301,7 +354,7 @@ const createConversation = async (req, res) => {
          FROM products
          WHERE id = $1
            AND is_active = TRUE`,
-        [product_id]
+        [product_id],
       );
 
       if (productResult.rows.length === 0) {
@@ -319,7 +372,7 @@ const createConversation = async (req, res) => {
       `INSERT INTO conversations (customer_id, product_id)
        VALUES ($1, $2)
        RETURNING *`,
-      [req.user.id, product_id || null]
+      [req.user.id, product_id || null],
     );
 
     const conversation = conversationResult.rows[0];
@@ -329,7 +382,7 @@ const createConversation = async (req, res) => {
          (conversation_id, sender_id, message)
        VALUES ($1, $2, $3)
        RETURNING *`,
-      [conversation.id, req.user.id, message.trim()]
+      [conversation.id, req.user.id, message.trim()],
     );
 
     await client.query(
@@ -337,16 +390,26 @@ const createConversation = async (req, res) => {
        SET last_message_at = NOW(),
            updated_at = NOW()
        WHERE id = $1`,
-      [conversation.id]
+      [conversation.id],
     );
+
+    const notifications = await createChatNotifications(client, {
+      conversationId: String(conversation.id),
+      customerId: conversation.customer_id,
+      senderId: req.user.id,
+      senderRole: req.user.role,
+      message: message.trim(),
+    });
 
     await client.query("COMMIT");
     transactionStarted = false;
 
+    emitNewNotifications(req, notifications);
+
     await emitNewConversation(
       req,
       String(conversation.id),
-      messageResult.rows[0].id
+      messageResult.rows[0].id,
     );
 
     return res.status(201).json({
@@ -458,7 +521,7 @@ const getConversations = async (req, res) => {
        )
 
        ORDER BY c.last_message_at DESC NULLS LAST, c.id DESC`,
-      [id, role]
+      [id, role],
     );
 
     return res.status(200).json({
@@ -511,7 +574,7 @@ const getConversationById = async (req, res) => {
            c.customer_id = $2
            OR $3 IN ('owner', 'admin')
          )`,
-      [id, req.user.id, req.user.role]
+      [id, req.user.id, req.user.role],
     );
 
     if (result.rows.length === 0) {
@@ -575,7 +638,7 @@ const getConversationMessages = async (req, res) => {
        JOIN users sender ON sender.id = m.sender_id
        WHERE m.conversation_id = $1
        ORDER BY m.created_at ASC, m.id ASC`,
-      [id]
+      [id],
     );
 
     return res.status(200).json({
@@ -636,7 +699,7 @@ const sendMessage = async (req, res) => {
            OR $3 IN ('owner', 'admin')
          )
        FOR UPDATE`,
-      [id, req.user.id, req.user.role]
+      [id, req.user.id, req.user.role],
     );
 
     if (conversationResult.rows.length === 0) {
@@ -666,7 +729,7 @@ const sendMessage = async (req, res) => {
          (conversation_id, sender_id, message)
        VALUES ($1, $2, $3)
        RETURNING *`,
-      [id, req.user.id, message.trim()]
+      [id, req.user.id, message.trim()],
     );
 
     await client.query(
@@ -674,11 +737,21 @@ const sendMessage = async (req, res) => {
        SET last_message_at = NOW(),
            updated_at = NOW()
        WHERE id = $1`,
-      [id]
+      [id],
     );
+
+    const notifications = await createChatNotifications(client, {
+      conversationId: String(id),
+      customerId: conversation.customer_id,
+      senderId: req.user.id,
+      senderRole: req.user.role,
+      message: message.trim(),
+    });
 
     await client.query("COMMIT");
     transactionStarted = false;
+
+    emitNewNotifications(req, notifications);
 
     await emitNewMessage(req, String(id), messageResult.rows[0].id);
 
@@ -750,7 +823,7 @@ const markConversationAsRead = async (req, res) => {
                )
              )
          )`,
-      [id, req.user.id, req.user.role]
+      [id, req.user.id, req.user.role],
     );
 
     const io = getSocketIO(req);
@@ -766,7 +839,7 @@ const markConversationAsRead = async (req, res) => {
 
       io.to(`user:${conversation.customer_id}`).emit(
         "conversation:read",
-        payload
+        payload,
       );
     }
 
@@ -811,7 +884,7 @@ const closeConversation = async (req, res) => {
            OR $3 IN ('owner', 'admin')
          )
        RETURNING *`,
-      [id, req.user.id, req.user.role]
+      [id, req.user.id, req.user.role],
     );
 
     if (result.rows.length === 0) {
@@ -837,7 +910,7 @@ const closeConversation = async (req, res) => {
 
       io.to(`user:${conversation.customer_id}`).emit(
         "conversation:closed",
-        payload
+        payload,
       );
     }
 

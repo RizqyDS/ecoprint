@@ -1,4 +1,4 @@
-import { useEffect, useState, useContext } from "react";
+import { useEffect, useState, useContext, useCallback } from "react";
 import { NavLink, Link, useNavigate } from "react-router-dom";
 
 import {
@@ -12,6 +12,7 @@ import {
   FiStar,
   FiTrash2,
   FiChevronDown,
+  FiMessageCircle,
 } from "react-icons/fi";
 
 import { useCart } from "../../context/useCart";
@@ -149,7 +150,7 @@ const loadProducts = async () => {
 export default function Navbar() {
   const { cartCount, clearCart } = useCart();
 
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, logout, socket } = useAuth();
 
   const wishlist = useContext(WishlistContext);
 
@@ -178,6 +179,9 @@ export default function Navbar() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [notificationLoading, setNotificationLoading] = useState(false);
+
+  // CUSTOMER CHAT STATES
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
 
   // LOAD STORE SETTINGS
   useEffect(() => {
@@ -299,7 +303,6 @@ export default function Navbar() {
 
     fetchNotifications();
 
-    // Refresh notification count every 30 seconds
     const interval = setInterval(fetchNotifications, 30000);
 
     return () => {
@@ -307,6 +310,89 @@ export default function Navbar() {
       clearInterval(interval);
     };
   }, [isAuthenticated, user?.id]);
+
+  // FETCH CUSTOMER CHAT UNREAD COUNT
+  const fetchChatUnreadCount = useCallback(async () => {
+    if (!isAuthenticated || user?.role !== "customer") {
+      setChatUnreadCount(0);
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem("arkaz-token");
+
+      if (!token) return;
+
+      const response = await fetch(`${API_BASE}/chat/conversations`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Failed to fetch chat conversations.",
+        );
+      }
+
+      const conversations = result.conversations || [];
+
+      const totalUnread = conversations.reduce((total, conversation) => {
+        return total + Number(conversation.unread_count || 0);
+      }, 0);
+
+      setChatUnreadCount(totalUnread);
+    } catch (error) {
+      console.error("Chat unread count error:", error);
+    }
+  }, [isAuthenticated, user?.role]);
+
+  // INITIAL CHAT COUNT + POLLING
+  useEffect(() => {
+    if (!isAuthenticated || user?.role !== "customer") {
+      setTimeout(() => {
+        setChatUnreadCount(0);
+      }, 0);
+
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      fetchChatUnreadCount();
+    }, 0);
+
+    const interval = setInterval(fetchChatUnreadCount, 10000);
+
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
+  }, [isAuthenticated, user?.role, user?.id, fetchChatUnreadCount]);
+
+  // REAL-TIME CHAT EVENTS
+  useEffect(() => {
+    if (!socket || user?.role !== "customer") return;
+
+    const handleChatUpdate = () => {
+      fetchChatUnreadCount();
+    };
+
+    socket.on("conversation:new", handleChatUpdate);
+    socket.on("conversation:updated", handleChatUpdate);
+    socket.on("conversation:read", handleChatUpdate);
+    socket.on("conversation:closed", handleChatUpdate);
+    socket.on("message:new", handleChatUpdate);
+
+    return () => {
+      socket.off("conversation:new", handleChatUpdate);
+      socket.off("conversation:updated", handleChatUpdate);
+      socket.off("conversation:read", handleChatUpdate);
+      socket.off("conversation:closed", handleChatUpdate);
+      socket.off("message:new", handleChatUpdate);
+    };
+  }, [socket, user?.role, fetchChatUnreadCount]);
 
   const handleSearchKeyDown = (event) => {
     if (event.key === "Escape") {
@@ -614,7 +700,6 @@ export default function Navbar() {
     return (
       <div className="absolute right-0 top-full pt-3 w-[340px] max-w-[calc(100vw-32px)] z-[110]">
         <div className="bg-white text-[#292c27] shadow-xl border border-gray-200 rounded-sm overflow-hidden">
-          {/* HEADER */}
           <div className="flex items-center justify-between gap-3 px-4 py-4 border-b border-gray-100">
             <div>
               <h3 className="text-sm font-semibold">Notifications</h3>
@@ -638,7 +723,6 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* NOTIFICATION LIST */}
           <div className="max-h-[380px] overflow-y-auto">
             {notifications.length > 0 ? (
               notifications.map((notification) => (
@@ -706,7 +790,6 @@ export default function Navbar() {
             )}
           </div>
 
-          {/* FOOTER */}
           {notifications.length > 0 && (
             <div className="border-t border-gray-100 px-4 py-3">
               <Link
@@ -851,6 +934,29 @@ export default function Navbar() {
 
             {renderSearchResults()}
           </div>
+
+          {/* CUSTOMER CHAT */}
+          {user?.role === "customer" && (
+            <Link
+              to="/account/chat"
+              onClick={() => setNotificationOpen(false)}
+              className="relative flex items-center justify-center text-secondary hover:text-background transition"
+              aria-label={
+                chatUnreadCount > 0
+                  ? `${chatUnreadCount} unread chat messages`
+                  : "Customer chat"
+              }
+              title="Chat with Arkaz"
+            >
+              <FiMessageCircle size={21} />
+
+              {chatUnreadCount > 0 && (
+                <span className="absolute -top-2 -right-2 min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-semibold flex items-center justify-center">
+                  {chatUnreadCount > 99 ? "99+" : chatUnreadCount}
+                </span>
+              )}
+            </Link>
+          )}
 
           {/* NOTIFICATIONS */}
           {isAuthenticated && (
@@ -1062,18 +1168,34 @@ export default function Navbar() {
             ))}
 
             {user?.role === "customer" && (
-              <NavLink
-                to="/wishlist"
-                className={({ isActive }) =>
-                  `text-xs whitespace-nowrap transition ${
-                    isActive
-                      ? "text-secondary underline underline-offset-4 decoration-secondary"
-                      : "text-secondary hover:text-background"
-                  }`
-                }
-              >
-                Wishlist ({wishlistCount})
-              </NavLink>
+              <>
+                <NavLink
+                  to="/account/chat"
+                  className={({ isActive }) =>
+                    `text-xs whitespace-nowrap transition ${
+                      isActive
+                        ? "text-secondary underline underline-offset-4 decoration-secondary"
+                        : "text-secondary hover:text-background"
+                    }`
+                  }
+                >
+                  Chat
+                  {chatUnreadCount > 0 && ` (${chatUnreadCount})`}
+                </NavLink>
+
+                <NavLink
+                  to="/wishlist"
+                  className={({ isActive }) =>
+                    `text-xs whitespace-nowrap transition ${
+                      isActive
+                        ? "text-secondary underline underline-offset-4 decoration-secondary"
+                        : "text-secondary hover:text-background"
+                    }`
+                  }
+                >
+                  Wishlist ({wishlistCount})
+                </NavLink>
+              </>
             )}
           </nav>
         </div>
