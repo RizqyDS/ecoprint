@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/useAuth";
 
 import { RxDashboard } from "react-icons/rx";
@@ -11,6 +11,7 @@ import { MdOutlineReport, MdOutlineDiscount } from "react-icons/md";
 import {
   FiChevronLeft,
   FiChevronRight,
+  FiChevronDown,
   FiX,
   FiSettings,
   FiHelpCircle,
@@ -21,71 +22,91 @@ import {
   FiTrendingUp,
   FiStar,
   FiMessageCircle,
+  FiPackage,
+  FiShoppingBag,
+  FiUsers,
 } from "react-icons/fi";
 
 const API_BASE = "http://localhost:5001/api";
 
-const navigation = [
+// ==========================================
+// NAVIGATION GROUPS
+// ==========================================
+
+const navigationGroups = [
   {
-    icon: RxDashboard,
-    label: "Overview",
-    path: "/admin",
+    label: "Store Management",
+    icon: FiPackage,
+    items: [
+      {
+        icon: FiBarChart2,
+        label: "Inventory Overview",
+        path: "/admin/inventory-overview",
+      },
+      {
+        icon: LuBoxes,
+        label: "Products",
+        path: "/admin/products",
+      },
+      {
+        icon: FiStar,
+        label: "Reviews",
+        path: "/admin/reviews",
+      },
+      {
+        icon: FiActivity,
+        label: "Stock Movements",
+        path: "/admin/stock-movements",
+      },
+      {
+        icon: FiSliders,
+        label: "Inventory Adjustment",
+        path: "/admin/inventory-adjustment",
+      },
+    ],
   },
   {
-    icon: FiBarChart2,
-    label: "Inventory Overview",
-    path: "/admin/inventory-overview",
+    label: "Sales & Orders",
+    icon: FiShoppingBag,
+    items: [
+      {
+        icon: PiShoppingCart,
+        label: "Orders & bookings",
+        path: "/admin/orders",
+      },
+      {
+        icon: MdOutlineReport,
+        label: "Sales & reports",
+        path: "/admin/sales",
+      },
+      {
+        icon: MdOutlineDiscount,
+        label: "Discounts",
+        path: "/admin/discounts",
+      },
+    ],
   },
   {
-    icon: PiShoppingCart,
-    label: "Orders & bookings",
-    path: "/admin/orders",
-  },
-  {
-    icon: FiMessageCircle,
-    label: "Live Chat",
-    path: "/admin/chat",
-    isChat: true,
-  },
-  {
-    icon: LuBoxes,
-    label: "Products",
-    path: "/admin/products",
-  },
-  {
-    icon: FiStar,
-    label: "Reviews",
-    path: "/admin/reviews",
-  },
-  {
-    icon: FiActivity,
-    label: "Stock Movements",
-    path: "/admin/stock-movements",
-  },
-  {
-    icon: FiSliders,
-    label: "Inventory Adjustment",
-    path: "/admin/inventory-adjustment",
-  },
-  {
-    icon: FaRegUser,
-    label: "Customers",
-    path: "/admin/customers",
-  },
-  {
-    icon: FiTrendingUp,
-    label: "Customer Analytics",
-    path: "/admin/customer-analytics",
-  },
-  {
-    icon: MdOutlineReport,
-    label: "Sales & reports",
-    path: "/admin/sales",
-  },
-  {
-    icon: MdOutlineDiscount,
-    label: "Discounts",
-    path: "/admin/discounts",
+    label: "Customer Relations",
+    icon: FiUsers,
+    items: [
+      {
+        icon: FiMessageCircle,
+        label: "Live Chat",
+        path: "/admin/chat",
+        isChat: true,
+      },
+      {
+        icon: FaRegUser,
+        label: "Customers",
+        path: "/admin/customers",
+      },
+      {
+        icon: FiTrendingUp,
+        label: "Customer Analytics",
+        path: "/admin/customer-analytics",
+      },
+    ],
   },
 ];
 
@@ -96,9 +117,11 @@ export default function AdminSidebar({
   onClose,
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { logout, socket } = useAuth();
 
   const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const [openGroups, setOpenGroups] = useState({});
 
   // ==========================================
   // FETCH UNREAD CHAT COUNT
@@ -119,7 +142,6 @@ export default function AdminSidebar({
       if (!response.ok) return;
 
       const data = await response.json();
-
       const conversations = data.conversations || [];
 
       const totalUnread = conversations.reduce((total, conversation) => {
@@ -176,6 +198,37 @@ export default function AdminSidebar({
   }, [socket, fetchUnreadChatCount]);
 
   // ==========================================
+  // TOGGLE GROUP
+  // ==========================================
+
+  const toggleGroup = (groupLabel) => {
+    setOpenGroups((current) => ({
+      ...current,
+      [groupLabel]: !current[groupLabel],
+    }));
+  };
+
+  // ==========================================
+  // CHECK ACTIVE GROUP
+  // ==========================================
+
+  const isGroupActive = (group) => {
+    return group.items.some(
+      (item) =>
+        location.pathname === item.path ||
+        location.pathname.startsWith(`${item.path}/`),
+    );
+  };
+
+  const isGroupOpen = (group) => {
+    if (Object.prototype.hasOwnProperty.call(openGroups, group.label)) {
+      return openGroups[group.label];
+    }
+
+    return isGroupActive(group);
+  };
+
+  // ==========================================
   // LOGOUT
   // ==========================================
 
@@ -191,6 +244,72 @@ export default function AdminSidebar({
 
   const formatUnreadCount = (count) => {
     return count > 99 ? "99+" : count;
+  };
+
+  // ==========================================
+  // RENDER NAVIGATION ITEM
+  // ==========================================
+
+  const renderNavigationItem = (item) => {
+    const Icon = item.icon;
+
+    return (
+      <NavLink
+        key={item.path}
+        to={item.path}
+        end={item.path === "/admin"}
+        onClick={onClose}
+        title={
+          isCollapsed
+            ? item.isChat && unreadChatCount > 0
+              ? `${item.label} - ${unreadChatCount} unread`
+              : item.label
+            : ""
+        }
+        className={({ isActive }) =>
+          `relative flex items-center ${
+            isCollapsed ? "justify-center" : "gap-3"
+          }
+          px-3 py-3 rounded-lg transition
+          ${
+            isActive
+              ? "bg-[#426653] text-white"
+              : "text-gray-300 hover:bg-[#365b47] hover:text-white"
+          }`
+        }
+      >
+        <span className="relative shrink-0">
+          <Icon size={19} />
+
+          {item.isChat && isCollapsed && unreadChatCount > 0 && (
+            <span
+              className="absolute -top-2 -right-3
+                min-w-4 h-4 px-1
+                flex items-center justify-center
+                rounded-full bg-red-500 text-white
+                text-[9px] font-bold"
+            >
+              {formatUnreadCount(unreadChatCount)}
+            </span>
+          )}
+        </span>
+
+        {!isCollapsed && (
+          <span className="flex-1 whitespace-nowrap">{item.label}</span>
+        )}
+
+        {item.isChat && !isCollapsed && unreadChatCount > 0 && (
+          <span
+            className="min-w-5 h-5 px-1.5
+              flex items-center justify-center
+              rounded-full bg-red-500 text-white
+              text-[10px] font-bold"
+          >
+            {formatUnreadCount(unreadChatCount)}
+          </span>
+        )}
+      </NavLink>
+    );
   };
 
   return (
@@ -215,9 +334,7 @@ export default function AdminSidebar({
           overflow-y-auto
           shrink-0
           transition-all duration-300 ease-in-out
-
-          ${isCollapsed ? "lg:w-19" : "lg:w-56"}
-
+          ${isCollapsed ? "lg:w-19" : "lg:w-65"}
           w-64
           ${
             isMobileOpen
@@ -269,71 +386,64 @@ export default function AdminSidebar({
 
         {/* NAVIGATION */}
         <nav className="space-y-2 text-sm">
-          {navigation.map((item) => {
-            const Icon = item.icon;
+          {/* OVERVIEW */}
+          {renderNavigationItem({
+            icon: RxDashboard,
+            label: "Overview",
+            path: "/admin",
+          })}
+
+          {/* GROUPS */}
+          {navigationGroups.map((group) => {
+            const GroupIcon = group.icon;
+            const groupOpen = isGroupOpen(group);
+            const groupActive = isGroupActive(group);
 
             return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                end={item.path === "/admin"}
-                onClick={onClose}
-                title={
-                  isCollapsed
-                    ? item.isChat && unreadChatCount > 0
-                      ? `${item.label} - ${unreadChatCount} unread`
-                      : item.label
-                    : ""
-                }
-                className={({ isActive }) =>
-                  `relative flex items-center ${
-                    isCollapsed ? "justify-center" : "gap-3"
-                  }
-                  px-3 py-3 rounded transition
-                  ${
-                    isActive
-                      ? "bg-[#426653] text-white"
-                      : "text-gray-300 hover:bg-[#365b47]"
-                  }`
-                }
-              >
-                {/* ICON */}
-                <span className="relative shrink-0">
-                  <Icon size={19} />
+              <div key={group.label} className="space-y-1">
+                {/* GROUP HEADER */}
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.label)}
+                  title={isCollapsed ? group.label : ""}
+                  aria-expanded={groupOpen}
+                  className={`
+  w-full flex items-center
+  ${isCollapsed ? "justify-center" : ""}
+  px-3 py-3 rounded-lg transition
+  ${groupActive ? "text-white" : "text-gray-300 hover:text-white"}
+  hover:bg-[#365b47]
+`}
+                >
+                  <GroupIcon size={19} className="shrink-0" />
 
-                  {/* COLLAPSED BADGE */}
-                  {item.isChat && isCollapsed && unreadChatCount > 0 && (
-                    <span
-                      className="absolute -top-2 -right-3
-                        min-w-4 h-4 px-1
-                        flex items-center justify-center
-                        rounded-full bg-red-500 text-white
-                        text-[9px] font-bold"
-                    >
-                      {formatUnreadCount(unreadChatCount)}
-                    </span>
+                  {!isCollapsed && (
+                    <>
+                      <span className="ml-3 flex-1 min-w-0 text-left whitespace-nowrap overflow-hidden text-ellipsis">
+                        {group.label}
+                      </span>
+
+                      <FiChevronDown
+                        size={16}
+                        className={`ml-2 shrink-0 transition-transform duration-200 ${
+                          groupOpen ? "rotate-180" : "rotate-0"
+                        }`}
+                      />
+                    </>
                   )}
-                </span>
+                </button>
 
-                {/* LABEL */}
-                {!isCollapsed && (
-                  <span className="flex-1 whitespace-nowrap">
-                    {item.label}
-                  </span>
-                )}
-
-                {/* EXPANDED BADGE */}
-                {item.isChat && !isCollapsed && unreadChatCount > 0 && (
-                  <span
-                    className="min-w-5 h-5 px-1.5
-                      flex items-center justify-center
-                      rounded-full bg-red-500 text-white
-                      text-[10px] font-bold"
+                {/* SUBMENU */}
+                {groupOpen && (
+                  <div
+                    className={`space-y-1 ${
+                      isCollapsed ? "" : "ml-3 pl-3 border-l border-white/20"
+                    }`}
                   >
-                    {formatUnreadCount(unreadChatCount)}
-                  </span>
+                    {group.items.map((item) => renderNavigationItem(item))}
+                  </div>
                 )}
-              </NavLink>
+              </div>
             );
           })}
         </nav>
@@ -341,6 +451,7 @@ export default function AdminSidebar({
         {/* BOTTOM SECTION */}
         <div className="mt-auto pt-8">
           <div className="border-t border-white/20 pt-5 space-y-2">
+            {/* SETTINGS */}
             <NavLink
               to="/admin/settings"
               onClick={onClose}
@@ -348,10 +459,10 @@ export default function AdminSidebar({
               className={({ isActive }) =>
                 `w-full flex items-center ${
                   isCollapsed ? "justify-center" : "gap-3"
-                } px-3 py-3 rounded transition ${
+                } px-3 py-3 rounded-lg transition ${
                   isActive
                     ? "bg-[#426653] text-white"
-                    : "text-gray-300 hover:bg-[#365b47]"
+                    : "text-gray-300 hover:bg-[#365b47] hover:text-white"
                 }`
               }
             >
@@ -360,12 +471,14 @@ export default function AdminSidebar({
               {!isCollapsed && <span className="text-sm">Settings</span>}
             </NavLink>
 
+            {/* HELP */}
             <button
               type="button"
               title={isCollapsed ? "Help & support" : ""}
               className={`w-full flex items-center ${
                 isCollapsed ? "justify-center" : "gap-3"
-              } px-3 py-3 text-gray-300 hover:bg-[#365b47] rounded transition`}
+              } px-3 py-3 text-gray-300 hover:bg-[#365b47]
+              hover:text-white rounded-lg transition`}
             >
               <FiHelpCircle size={18} className="shrink-0" />
 
@@ -380,7 +493,7 @@ export default function AdminSidebar({
               className={`w-full flex items-center ${
                 isCollapsed ? "justify-center" : "gap-3"
               } px-3 py-3 text-gray-300 hover:bg-red-500/20
-              hover:text-white rounded transition`}
+              hover:text-white rounded-lg transition`}
             >
               <FiLogOut size={18} className="shrink-0" />
 
